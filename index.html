@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cheptel Avicole — Gestion & Comptabilité</title>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    :root {
+      --cream: #F6EFE2;
+      --cream-dark: #ECE1CD;
+      --brown: #5C3211;
+      --brown-light: #8A5328;
+      --brick: #C84523;
+      --gold: #E8B143;
+      --ink: #2B180A;
+      --muted: #6E5542;
+      --white: #FFFDF9;
+      --border: #DFCFAE;
+      --ok: #1E7A46;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--cream);
+      color: var(--ink);
+      line-height: 1.45;
+    }
+    .app-header {
+      background: var(--brown);
+      color: var(--cream);
+      padding: 14px 18px;
+      border-bottom: 4px solid var(--gold);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .logo-badge {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: var(--cream);
+      border: 3px solid var(--gold);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .brand-title {
+      margin: 0;
+      font-size: 1.15rem;
+      letter-spacing: 0.04em;
+      font-weight: 800;
+      color: var(--cream);
+    }
+    .brand-sub {
+      font-size: 0.8rem;
+      color: var(--gold);
+    }
+    .nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 10px 18px;
+      background: var(--cream-dark);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav button {
+      border: 1px solid var(--border);
+      background: var(--white);
+      color: var(--brown);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+    .nav button.active {
+      background: var(--brick);
+      color: #fff;
+      border-color: var(--brick);
+    }
+    .container {
+      max-width: 1040px;
+      margin: 18px auto;
+      padding: 0 16px 40px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 3px rgba(92, 50, 17, 0.06);
+    }
+    .kpi-label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .kpi-val {
+      font-size: 1.45rem;
+      font-weight: 800;
+      color: var(--brown);
+      margin-top: 4px;
+    }
+    h2, h3 {
+      margin-top: 0;
+      color: var(--brown);
+    }
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+      color: var(--brown);
+    }
+    input, select {
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--ink);
+      font-size: 0.95rem;
+      margin-bottom: 10px;
+    }
+    .btn {
+      background: var(--brown);
+      color: #fff;
+      border: none;
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    .btn-brick {
+      background: var(--brick);
+    }
+    .btn-outline {
+      background: transparent;
+      color: var(--brown);
+      border: 1px solid var(--brown);
+    }
+    .row-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      background: var(--cream);
+      color: var(--brown);
+      font-weight: 700;
+    }
+    .status-pill {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: var(--cream-dark);
+      color: var(--brown);
+    }
+    .status-ok {
+      background: #E2F4EA;
+      color: var(--ok);
+    }
+    .doc-banner {
+      border-bottom: 2px solid var(--gold);
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .sig-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 16px;
+      margin-top: 22px;
+      padding-top: 12px;
+      border-top: 1px dashed var(--border);
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    @media print {
+      .nav, .no-print { display: none !important; }
+      body { background: #fff; }
+      .card { box-shadow: none; border: 1px solid #ccc; }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo } = React;
+
+    const STORAGE_KEY = "cheptel_avicole_state_v1";
+    const CLOUD_CFG_KEY = "cheptel_avicole_supabase_v1";
+
+    const DEFAULT_STATE = {
+      currency: "USD",
+      stockBirds: 100,
+      stockFeedKg: 150,
+      sales: [
+        { id: "V-001", date: "2026-11-25", client: "Comptoir Himbi", item: "Poulets de chair (15)", amount: 120, author: "Héritier" }
+      ],
+      expenses: [
+        { id: "D-001", date: "2026-11-24", label: "Provende démarrage & vitamines", amount: 45, author: "Héritier" }
+      ],
+      associates: [
+        { id: "A-1", name: "Héritier Banalu", share: 40 },
+        { id: "A-2", name: "Associé 2", share: 30 },
+        { id: "A-3", name: "Associé 3", share: 30 }
+      ]
+    };
+
+    function LogoMark() {
+      return (
+        <div className="logo-badge" aria-label="Logo Cheptel Avicole">
+          <svg width="32" height="32" viewBox="0 0 64 64" fill="none">
+            <circle cx="32" cy="32" r="28" stroke="#E8B143" strokeWidth="4" fill="#F6EFE2" />
+            <path d="M20 42c0-9 7-16 15-16 4 0 7-3 8-6 2 1 4 3 4 6 0 3-2 5-4 6 2 3 3 7 3 11 0 5-4 9-10 9H20v-4z" fill="#C84523" />
+            <path d="M22 44h18c2 0 4 2 4 4H22v-4z" fill="#E8B143" />
+            <path d="M38 20l5-2-2 4" fill="#E8B143" />
+            <circle cx="39" cy="23" r="1.5" fill="#5C3211" />
+          </svg>
+        </div>
+      );
+    }
+
+    function loadInitialState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return { ...DEFAULT_STATE, ...JSON.parse(raw) };
+      } catch (_) {}
+      return DEFAULT_STATE;
+    }
+
+    function loadCloudConfig() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const u = params.get("sb_url");
+        const k = params.get("sb_key");
+        if (u && k) {
+          const cfg = { url: u, anonKey: k, rowId: params.get("sb_row") || "cheptel_main" };
+          localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(cfg));
+          return cfg;
+        }
+        const saved = localStorage.getItem(CLOUD_CFG_KEY);
+        if (saved) return JSON.parse(saved);
+      } catch (_) {}
+      return { url: "", anonKey: "", rowId: "cheptel_main" };
+    }
+
+    function App() {
+      const [tab, setTab] = useState("dashboard");
+      const [state, setState] = useState(loadInitialState);
+      const [cloudCfg, setCloudCfg] = useState(loadCloudConfig);
+      const [syncStatus, setSyncStatus] = useState("Local");
+      const [copiedLink, setCopiedLink] = useState(false);
+
+      const [saleForm, setSaleForm] = useState({ client: "", item: "", amount: "", author: "Héritier" });
+      const [expForm, setExpForm] = useState({ label: "", amount: "", author: "Héritier" });
+      const [stockDelta, setStockDelta] = useState({ birds: 0, feedKg: 0 });
+
+      useEffect(() => {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (_) {}
+      }, [state]);
+
+      async function pushToSupabase(nextState, cfg = cloudCfg) {
+        if (!cfg.url || !cfg.anonKey) {
+          setSyncStatus("Local uniquement");
+          return;
+        }
+        setSyncStatus("Synchronisation...");
+        try {
+          const endpoint = `${cfg.url.replace(/\/+$/, "")}/rest/v1/cheptel_sync?on_conflict=id`;
+          const res = await fetch(endpoint, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              apikey: cfg.anonKey,
+              Authorization: `Bearer ${cfg.anonKey}`,
+              Prefer: "resolution=merge-duplicates"
+            },
+            body: JSON.stringify([{
+              id: cfg.rowId || "cheptel_main",
+              payload: nextState,
+              updated_at: new Date().toISOString()
+            }])
+          });
+          setSyncStatus(res.ok ? "Synchronisé Cloud" : "Erreur Supabase");
+        } catch (_) {
+          setSyncStatus("Hors ligne / Vérifier URL");
+        }
+      }
+
+      async function pullFromSupabase(cfg = cloudCfg) {
+        if (!cfg.url || !cfg.anonKey) return;
+        setSyncStatus("Lecture Cloud...");
+        try {
+          const endpoint = `${cfg.url.replace(/\/+$/, "")}/rest/v1/cheptel_sync?id=eq.${encodeURIComponent(cfg.rowId || "cheptel_main")}&select=payload`;
+          const res = await fetch(endpoint, {
+            headers: {
+              apikey: cfg.anonKey,
+              Authorization: `Bearer ${cfg.anonKey}`
+            }
+          });
+          if (res.ok) {
+            const rows = await res.json();
+            if (rows && rows[0] && rows[0].payload) {
+              setState({ ...DEFAULT_STATE, ...rows[0].payload });
+              setSyncStatus("Synchronisé Cloud");
+              return;
+            }
+          }
+          setSyncStatus("Prêt Cloud");
+        } catch (_) {
+          setSyncStatus("Hors ligne");
+        }
+      }
+
+      useEffect(() => {
+        if (cloudCfg.url && cloudCfg.anonKey) {
+          pullFromSupabase(cloudCfg);
+        }
+      }, []);
+
+      const totals = useMemo(() => {
+        const totalSales = state.sales.reduce((acc, s) => acc + Number(s.amount || 0), 0);
+        const totalExpenses = state.expenses.reduce((acc, e) => acc + Number(e.amount || 0), 0);
+        const netProfit = totalSales - totalExpenses;
+        return { totalSales, totalExpenses, netProfit };
+      }, [state]);
+
+      function commitState(updater) {
+        setState((prev) => {
+          const next = typeof updater === "function" ? updater(prev) : updater;
+          pushToSupabase(next);
+          return next;
+        });
+      }
+
+      function addSale(e) {
+        e.preventDefault();
+        const amt = parseFloat(saleForm.amount);
+        if (!saleForm.client.trim() || isNaN(amt) || amt <= 0) return;
+        const entry = {
+          id: "V-" + String(Date.now()).slice(-4),
+          date: new Date().toISOString().slice(0, 10),
+          client: saleForm.client.trim(),
+          item: saleForm.item.trim() || "Vente avicole",
+          amount: amt,
+          author: saleForm.author.trim() || "Associé"
+        };
+        commitState((prev) => ({ ...prev, sales: [entry, ...prev.sales] }));
+        setSaleForm({ client: "", item: "", amount: "", author: saleForm.author });
+      }
+
+      function addExpense(e) {
+        e.preventDefault();
+        const amt = parseFloat(expForm.amount);
+        if (!expForm.label.trim() || isNaN(amt) || amt <= 0) return;
+        const entry = {
+          id: "D-" + String(Date.now()).slice(-4),
+          date: new Date().toISOString().slice(0, 10),
+          label: expForm.label.trim(),
+          amount: amt,
+          author: expForm.author.trim() || "Associé"
+        };
+        commitState((prev) => ({ ...prev, expenses: [entry, ...prev.expenses] }));
+        setExpForm({ label: "", amount: "", author: expForm.author });
+      }
+
+      function applyStockUpdate(e) {
+        e.preventDefault();
+        const b = parseInt(stockDelta.birds, 10) || 0;
+        const f = parseFloat(stockDelta.feedKg) || 0;
+        commitState((prev) => ({
+          ...prev,
+          stockBirds: Math.max(0, prev.stockBirds + b),
+          stockFeedKg: Math.max(0, +(prev.stockFeedKg + f).toFixed(2))
+        }));
+        setStockDelta({ birds: 0, feedKg: 0 });
+      }
+
+      function updateShare(id, newShare) {
+        const val = Math.max(0, Math.min(100, parseFloat(newShare) || 0));
+        commitState((prev) => ({
+          ...prev,
+          associates: prev.associates.map((a) => (a.id === id ? { ...a, share: val } : a))
+        }));
+      }
+
+      function saveCloudConfig(e) {
+        e.preventDefault();
+        localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(cloudCfg));
+        pushToSupabase(state, cloudCfg);
+      }
+
+      const inviteUrl = useMemo(() => {
+        const base = window.location.href.split("?")[0];
+        if (!cloudCfg.url || !cloudCfg.anonKey) return base;
+        const params = new URLSearchParams({
+          sb_url: cloudCfg.url,
+          sb_key: cloudCfg.anonKey,
+          sb_row: cloudCfg.rowId || "cheptel_main"
+        });
+        return `${base}?${params.toString()}`;
+      }, [cloudCfg]);
+
+      function copyInvite() {
+        navigator.clipboard?.writeText(inviteUrl);
+        setCopiedLink(true);
+        setTimeout(() => setCopiedLink(false), 2000);
+      }
+
+      const sqlSnippet = `create table if not exists public.cheptel_sync (
+  id text primary key,
+  payload jsonb not null,
+  updated_at timestamptz default now()
+);
+alter table public.cheptel_sync enable row level security;
+create policy "public_access" on public.cheptel_sync
+  for all using (true) with check (true);`;
+
+      return (
+        <div>
+          <header className="app-header">
+            <div className="brand">
+              <LogoMark />
+              <div>
+                <h1 className="brand-title">CHEPTEL AVICOLE</h1>
+                <div className="brand-sub">Gestion, Stocks, Bilan & Parts Associés</div>
+              </div>
+            </div>
+            <div className="row-actions no-print">
+              <span className={`status-pill ${syncStatus.includes("Synchronisé") ? "status-ok" : ""}`}>
+                {syncStatus}
+              </span>
+              <button className="btn btn-outline" style={{ color: "#F6EFE2", borderColor: "#E8B143" }} onClick={() => window.print()}>
+                Imprimer / PDF
+              </button>
+            </div>
+          </header>
+
+          <nav className="nav">
+            <button className={tab === "dashboard" ? "active" : ""} onClick={() => setTab("dashboard")}>Tableau & Bilan</button>
+            <button className={tab === "operations" ? "active" : ""} onClick={() => setTab("operations")}>Ventes, Dépenses & Stock</button>
+            <button className={tab === "associates" ? "active" : ""} onClick={() => setTab("associates")}>Parts Associés</button>
+            <button className={tab === "cloud" ? "active" : ""} onClick={() => setTab("cloud")}>Synchronisation Cloud</button>
+          </nav>
+
+          <main className="container">
+            <div className="card">
+              <div className="doc-banner">
+                <div className="brand">
+                  <LogoMark />
+                  <div>
+                    <strong>CHEPTEL AVICOLE — DOCUMENT OFFICIEL</strong>
+                    <div style={{ fontSize: "0.82rem", color: "var(--muted)" }}>
+                      Date d'édition : {new Date().toISOString().slice(0, 10)} • Devise : {state.currency}
+                    </div>
+                  </div>
+                </div>
+                <div style={{ fontSize: "0.85rem", color: "var(--brown)", fontWeight: 700 }}>
+                  Mode : {tab.toUpperCase()}
+                </div>
+              </div>
+
+              {tab === "dashboard" && (
+                <>
+                  <div className="grid-3">
+                    <div className="card" style={{ marginBottom: 0 }}>
+                      <div className="kpi-label">Recettes / Ventes</div>
+                      <div className="kpi-val">{totals.totalSales.toFixed(2)} {state.currency}</div>
+                    </div>
+                    <div className="card" style={{ marginBottom: 0 }}>
+                      <div className="kpi-label">Charges / Dépenses</div>
+                      <div className="kpi-val" style={{ color: "var(--brick)" }}>{totals.totalExpenses.toFixed(2)} {state.currency}</div>
+                    </div>
+                    <div className="card" style={{ marginBottom: 0 }}>
+                      <div className="kpi-label">Résultat Net</div>
+                      <div className="kpi-val" style={{ color: totals.netProfit >= 0 ? "var(--ok)" : "var(--brick)" }}>
+                        {totals.netProfit.toFixed(2)} {state.currency}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid-2" style={{ marginTop: 14 }}>
+                    <div className="card" style={{ marginBottom: 0 }}>
+                      <h3>État des Stocks</h3>
+                      <p><strong>Sujets (volailles) :</strong> {state.stockBirds} têtes</p>
+                      <p style={{ marginBottom: 0 }}><strong>Provende / Aliment :</strong> {state.stockFeedKg} kg</p>
+                    </div>
+                    <div className="card" style={{ marginBottom: 0 }}>
+                      <h3>Répartition du Résultat Net</h3>
+                      {state.associates.map((a) => {
+                        const partAmt = (totals.netProfit * (Number(a.share) || 0)) / 100;
+                        return (
+                          <div key={a.id} style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+                            <span>{a.name} ({a.share}%)</span>
+                            <strong>{partAmt.toFixed(2)} {state.currency}</strong>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {tab === "operations" && (
+                <>
+                  <div className="grid-2">
+                    <form onSubmit={addSale} className="card" style={{ marginBottom: 0 }}>
+                      <h3>Enregistrer une Vente</h3>
+                      <label>Client</label>
+                      <input value={saleForm.client} onChange={(e) => setSaleForm({ ...saleForm, client: e.target.value })} placeholder="Ex. Marché Himbi" required />
+                      <label>Désignation</label>
+                      <input value={saleForm.item} onChange={(e) => setSaleForm({ ...saleForm, item: e.target.value })} placeholder="Ex. 20 poulets de chair" />
+                      <label>Montant ({state.currency})</label>
+                      <input type="number" step="0.01" value={saleForm.amount} onChange={(e) => setSaleForm({ ...saleForm, amount: e.target.value })} placeholder="0.00" required />
+                      <label>Saisi par</label>
+                      <input value={saleForm.author} onChange={(e) => setSaleForm({ ...saleForm, author: e.target.value })} />
+                      <button type="submit" className="btn btn-brick">Ajouter la vente</button>
+                    </form>
+
+                    <form onSubmit={addExpense} className="card" style={{ marginBottom: 0 }}>
+                      <h3>Enregistrer une Dépense</h3>
+                      <label>Motif / Charge</label>
+                      <input value={expForm.label} onChange={(e) => setExpForm({ ...expForm, label: e.target.value })} placeholder="Ex. Achat sac provende" required />
+                      <label>Montant ({state.currency})</label>
+                      <input type="number" step="0.01" value={expForm.amount} onChange={(e) => setExpForm({ ...expForm, amount: e.target.value })} placeholder="0.00" required />
+                      <label>Saisi par</label>
+                      <input value={expForm.author} onChange={(e) => setExpForm({ ...expForm, author: e.target.value })} />
+                      <button type="submit" className="btn">Ajouter la dépense</button>
+                    </form>
+                  </div>
+
+                  <form onSubmit={applyStockUpdate} className="card" style={{ marginTop: 14 }}>
+                    <h3>Ajuster le Stock (Sujets : {state.stockBirds} • Aliment : {state.stockFeedKg} kg)</h3>
+                    <div className="grid-2">
+                      <div>
+                        <label>Variation sujets (+ entrée / - sortie ou mortalité)</label>
+                        <input type="number" value={stockDelta.birds} onChange={(e) => setStockDelta({ ...stockDelta, birds: e.target.value })} />
+                      </div>
+                      <div>
+                        <label>Variation aliment en kg (+ achat / - consommation)</label>
+                        <input type="number" step="0.1" value={stockDelta.feedKg} onChange={(e) => setStockDelta({ ...stockDelta, feedKg: e.target.value })} />
+                      </div>
+                    </div>
+                    <button type="submit" className="btn">Mettre à jour le stock</button>
+                  </form>
+
+                  <div className="card">
+                    <h3>Journal des Ventes</h3>
+                    <table>
+                      <thead>
+                        <tr><th>Réf</th><th>Date</th><th>Client</th><th>Article</th><th>Auteur</th><th>Montant</th></tr>
+                      </thead>
+                      <tbody>
+                        {state.sales.map((s) => (
+                          <tr key={s.id}>
+                            <td>{s.id}</td><td>{s.date}</td><td>{s.client}</td><td>{s.item}</td><td>{s.author}</td>
+                            <td><strong>{Number(s.amount).toFixed(2)} {state.currency}</strong></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+
+              {tab === "associates" && (
+                <div>
+                  <h3>Parts des Associés</h3>
+                  <p style={{ color: "var(--muted)", fontSize: "0.9rem" }}>
+                    Total actuel des parts :{" "}
+                    <strong>{state.associates.reduce((acc, a) => acc + (Number(a.share) || 0), 0)}%</strong>
+                  </p>
+                  <table>
+                    <thead>
+                      <tr><th>Associé</th><th>Part (%)</th><th>Part sur résultat net ({totals.netProfit.toFixed(2)} {state.currency})</th></tr>
+                    </thead>
+                    <tbody>
+                      {state.associates.map((a) => (
+                        <tr key={a.id}>
+                          <td>{a.name}</td>
+                          <td style={{ maxWidth: 120 }}>
+                            <input
+                              type="number"
+                              min="0"
+                              max="100"
+                              step="0.5"
+                              style={{ marginBottom: 0 }}
+                              value={a.share}
+                              onChange={(e) => updateShare(a.id, e.target.value)}
+                            />
+                          </td>
+                          <td><strong>{((totals.netProfit * (Number(a.share) || 0)) / 100).toFixed(2)} {state.currency}</strong></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {tab === "cloud" && (
+                <div>
+                  <h3>Synchronisation Partagée (Supabase)</h3>
+                  <p style={{ fontSize: "0.9rem", color: "var(--muted)" }}>
+                    Renseignez votre URL et votre clé publique Supabase pour que vos associés partagent les mêmes chiffres.
+                  </p>
+                  <form onSubmit={saveCloudConfig}>
+                    <label>Supabase Project URL</label>
+                    <input value={cloudCfg.url} onChange={(e) => setCloudCfg({ ...cloudCfg, url: e.target.value })} placeholder="https://xxxx.supabase.co" />
+                    <label>Supabase Anon Key</label>
+                    <input value={cloudCfg.anonKey} onChange={(e) => setCloudCfg({ ...cloudCfg, anonKey: e.target.value })} placeholder="eyJ..." />
+                    <label>Identifiant du dossier partagé</label>
+                    <input value={cloudCfg.rowId} onChange={(e) => setCloudCfg({ ...cloudCfg, rowId: e.target.value })} />
+                    <div className="row-actions">
+                      <button type="submit" className="btn btn-brick">Enregistrer & Synchroniser</button>
+                      <button type="button" className="btn btn-outline" onClick={() => pullFromSupabase(cloudCfg)}>Actualiser depuis le Cloud</button>
+                    </div>
+                  </form>
+
+                  <div style={{ marginTop: 16 }}>
+                    <label>Lien d'accès à partager aux associés</label>
+                    <div className="row-actions">
+                      <input readOnly style={{ marginBottom: 0, flex: 1 }} value={inviteUrl} />
+                      <button type="button" className="btn" onClick={copyInvite}>{copiedLink ? "Copié !" : "Copier le lien"}</button>
+                    </div>
+                  </div>
+
+                  <div style={{ marginTop: 18 }}>
+                    <label>Script SQL à exécuter dans Supabase (SQL Editor)</label>
+                    <pre style={{ background: "#1F140B", color: "#F6EFE2", padding: 12, borderRadius: 8, overflowX: "auto", fontSize: "0.82rem" }}>
+                      {sqlSnippet}
+                    </pre>
+                  </div>
+                </div>
+              )}
+
+              <div className="sig-grid">
+                <div>Direction / Gérance : ______________________</div>
+                <div>Contrôle & Comptabilité : ___________________</div>
+                <div>Validation Associés : _______________________</div>
+              </div>
+            </div>
+          </main>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
