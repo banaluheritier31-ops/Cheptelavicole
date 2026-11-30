@@ -91,7 +91,7 @@
       border-color: var(--brick);
     }
     .container {
-      max-width: 1040px;
+      max-width: 1080px;
       margin: 18px auto;
       padding: 0 16px 40px;
     }
@@ -132,20 +132,26 @@
     }
     label {
       display: block;
-      font-size: 0.85rem;
+      font-size: 0.83rem;
       font-weight: 600;
       margin-bottom: 4px;
       color: var(--brown);
     }
-    input, select {
+    input, select, textarea {
       width: 100%;
-      padding: 9px 10px;
+      padding: 8px 10px;
       border: 1px solid var(--border);
       border-radius: 8px;
       background: #fff;
       color: var(--ink);
-      font-size: 0.95rem;
+      font-size: 0.92rem;
       margin-bottom: 10px;
+      font-family: inherit;
+    }
+    .inline-input {
+      margin-bottom: 0;
+      padding: 6px 8px;
+      font-size: 0.88rem;
     }
     .btn {
       background: var(--brown);
@@ -155,10 +161,18 @@
       border-radius: 8px;
       font-weight: 600;
       cursor: pointer;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
+    }
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 0.8rem;
     }
     .btn-brick {
       background: var(--brick);
+    }
+    .btn-danger {
+      background: #9E2412;
+      color: #fff;
     }
     .btn-outline {
       background: transparent;
@@ -171,15 +185,19 @@
       gap: 8px;
       align-items: center;
     }
+    .table-wrap {
+      overflow-x: auto;
+    }
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
     }
     th, td {
       text-align: left;
-      padding: 8px 10px;
+      padding: 8px;
       border-bottom: 1px solid var(--border);
+      vertical-align: middle;
     }
     th {
       background: var(--cream);
@@ -188,7 +206,7 @@
     }
     .status-pill {
       display: inline-block;
-      padding: 3px 9px;
+      padding: 4px 10px;
       border-radius: 999px;
       font-size: 0.78rem;
       font-weight: 700;
@@ -199,19 +217,23 @@
       background: #E2F4EA;
       color: var(--ok);
     }
+    .status-err {
+      background: #FDE7E4;
+      color: #9E2412;
+    }
     .doc-banner {
       border-bottom: 2px solid var(--gold);
-      padding-bottom: 10px;
-      margin-bottom: 14px;
+      padding-bottom: 12px;
+      margin-bottom: 16px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
-      gap: 10px;
+      gap: 12px;
     }
     .sig-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
       gap: 16px;
       margin-top: 22px;
       padding-top: 12px;
@@ -232,13 +254,30 @@
   <script type="text/babel">
     const { useState, useEffect, useMemo } = React;
 
-    const STORAGE_KEY = "cheptel_avicole_state_v1";
+    const MAX_ASSOCIATES = 10;
+    const STORAGE_KEY = "cheptel_avicole_state_v2";
     const CLOUD_CFG_KEY = "cheptel_avicole_supabase_v1";
 
     const DEFAULT_STATE = {
+      docTitle: "CHEPTEL AVICOLE — DOCUMENT OFFICIEL & FACTURATION",
+      docDate: new Date().toISOString().slice(0, 10),
       currency: "USD",
+      invoiceRef: "FAC-2026-001",
+      invoiceNotes: "Conditions de règlement, livraison ou observations sur la facture / fiche d'exploitation.",
       stockBirds: 100,
       stockFeedKg: 150,
+      balanceAssets: [
+        { id: "B-A1", label: "Cheptel & matériels d'élevage", amount: 500 },
+        { id: "B-A2", label: "Trésorerie & créances clients", amount: 250 }
+      ],
+      balanceLiabilities: [
+        { id: "B-P1", label: "Capital social & apports associés", amount: 600 },
+        { id: "B-P2", label: "Dettes fournisseurs & charges à payer", amount: 150 }
+      ],
+      planItems: [
+        { id: "P-1", stage: "Semaine 1-2", action: "Démarrage bande & achat provende démarrage", target: "100 sujets", budget: 180 },
+        { id: "P-2", stage: "Semaine 3-6", action: "Croissance, prophylaxie & suivi mortalité", target: "95+ sujets", budget: 240 }
+      ],
       sales: [
         { id: "V-001", date: "2026-11-25", client: "Comptoir Himbi", item: "Poulets de chair (15)", amount: 120, author: "Héritier" }
       ],
@@ -268,7 +307,7 @@
 
     function loadInitialState() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("cheptel_avicole_state_v1");
         if (raw) return { ...DEFAULT_STATE, ...JSON.parse(raw) };
       } catch (_) {}
       return DEFAULT_STATE;
@@ -280,7 +319,7 @@
         const u = params.get("sb_url");
         const k = params.get("sb_key");
         if (u && k) {
-          const cfg = { url: u, anonKey: k, rowId: params.get("sb_row") || "cheptel_main" };
+          const cfg = { url: u.trim(), anonKey: k.trim(), rowId: (params.get("sb_row") || "cheptel_main").trim() };
           localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(cfg));
           return cfg;
         }
@@ -295,11 +334,14 @@
       const [state, setState] = useState(loadInitialState);
       const [cloudCfg, setCloudCfg] = useState(loadCloudConfig);
       const [syncStatus, setSyncStatus] = useState("Local");
+      const [syncDetail, setSyncDetail] = useState("");
       const [copiedLink, setCopiedLink] = useState(false);
 
       const [saleForm, setSaleForm] = useState({ client: "", item: "", amount: "", author: "Héritier" });
       const [expForm, setExpForm] = useState({ label: "", amount: "", author: "Héritier" });
-      const [stockDelta, setStockDelta] = useState({ birds: 0, feedKg: 0 });
+      const [planForm, setPlanForm] = useState({ stage: "", action: "", target: "", budget: "" });
+      const [assetForm, setAssetForm] = useState({ label: "", amount: "" });
+      const [liabForm, setLiabForm] = useState({ label: "", amount: "" });
 
       useEffect(() => {
         try {
@@ -308,42 +350,65 @@
       }, [state]);
 
       async function pushToSupabase(nextState, cfg = cloudCfg) {
-        if (!cfg.url || !cfg.anonKey) {
+        const cleanUrl = (cfg.url || "").trim().replace(/\/+$/, "");
+        const cleanKey = (cfg.anonKey || "").trim();
+        const cleanRow = (cfg.rowId || "cheptel_main").trim();
+
+        if (!cleanUrl || !cleanKey) {
           setSyncStatus("Local uniquement");
+          setSyncDetail("Renseignez l'URL et la clé Supabase pour synchroniser dans le cloud.");
           return;
         }
         setSyncStatus("Synchronisation...");
+        setSyncDetail("");
         try {
-          const endpoint = `${cfg.url.replace(/\/+$/, "")}/rest/v1/cheptel_sync?on_conflict=id`;
+          const endpoint = `${cleanUrl}/rest/v1/cheptel_sync?on_conflict=id`;
           const res = await fetch(endpoint, {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
-              apikey: cfg.anonKey,
-              Authorization: `Bearer ${cfg.anonKey}`,
-              Prefer: "resolution=merge-duplicates"
+              apikey: cleanKey,
+              Authorization: `Bearer ${cleanKey}`,
+              Prefer: "resolution=merge-duplicates,return=minimal"
             },
             body: JSON.stringify([{
-              id: cfg.rowId || "cheptel_main",
+              id: cleanRow,
               payload: nextState,
               updated_at: new Date().toISOString()
             }])
           });
-          setSyncStatus(res.ok ? "Synchronisé Cloud" : "Erreur Supabase");
-        } catch (_) {
+          if (res.ok) {
+            setSyncStatus("Synchronisé Cloud");
+            setSyncDetail(`Dossier "${cleanRow}" enregistré sur Supabase.`);
+          } else {
+            const errText = await res.text();
+            setSyncStatus("Erreur Supabase");
+            setSyncDetail(`HTTP ${res.status} : ${errText || "Vérifiez la table cheptel_sync et la clé."}`);
+          }
+        } catch (err) {
           setSyncStatus("Hors ligne / Vérifier URL");
+          setSyncDetail(err && err.message ? err.message : "Impossible de joindre Supabase.");
         }
       }
 
       async function pullFromSupabase(cfg = cloudCfg) {
-        if (!cfg.url || !cfg.anonKey) return;
+        const cleanUrl = (cfg.url || "").trim().replace(/\/+$/, "");
+        const cleanKey = (cfg.anonKey || "").trim();
+        const cleanRow = (cfg.rowId || "cheptel_main").trim();
+
+        if (!cleanUrl || !cleanKey) {
+          setSyncStatus("Local uniquement");
+          setSyncDetail("URL ou clé Supabase manquante.");
+          return;
+        }
         setSyncStatus("Lecture Cloud...");
+        setSyncDetail("");
         try {
-          const endpoint = `${cfg.url.replace(/\/+$/, "")}/rest/v1/cheptel_sync?id=eq.${encodeURIComponent(cfg.rowId || "cheptel_main")}&select=payload`;
+          const endpoint = `${cleanUrl}/rest/v1/cheptel_sync?id=eq.${encodeURIComponent(cleanRow)}&select=payload`;
           const res = await fetch(endpoint, {
             headers: {
-              apikey: cfg.anonKey,
-              Authorization: `Bearer ${cfg.anonKey}`
+              apikey: cleanKey,
+              Authorization: `Bearer ${cleanKey}`
             }
           });
           if (res.ok) {
@@ -351,12 +416,19 @@
             if (rows && rows[0] && rows[0].payload) {
               setState({ ...DEFAULT_STATE, ...rows[0].payload });
               setSyncStatus("Synchronisé Cloud");
+              setSyncDetail(`Données chargées depuis "${cleanRow}".`);
               return;
             }
+            setSyncStatus("Prêt Cloud");
+            setSyncDetail(`Aucune ligne "${cleanRow}" trouvée pour l'instant : cliquez sur Enregistrer & Synchroniser.`);
+          } else {
+            const errText = await res.text();
+            setSyncStatus("Erreur Supabase");
+            setSyncDetail(`HTTP ${res.status} : ${errText}`);
           }
-          setSyncStatus("Prêt Cloud");
-        } catch (_) {
+        } catch (err) {
           setSyncStatus("Hors ligne");
+          setSyncDetail(err && err.message ? err.message : "Erreur réseau.");
         }
       }
 
@@ -370,13 +442,19 @@
         const totalSales = state.sales.reduce((acc, s) => acc + Number(s.amount || 0), 0);
         const totalExpenses = state.expenses.reduce((acc, e) => acc + Number(e.amount || 0), 0);
         const netProfit = totalSales - totalExpenses;
-        return { totalSales, totalExpenses, netProfit };
+        const totalAssets = state.balanceAssets.reduce((acc, b) => acc + Number(b.amount || 0), 0);
+        const totalLiabilities = state.balanceLiabilities.reduce((acc, b) => acc + Number(b.amount || 0), 0);
+        const totalPlanBudget = state.planItems.reduce((acc, p) => acc + Number(p.budget || 0), 0);
+        const totalShares = state.associates.reduce((acc, a) => acc + (Number(a.share) || 0), 0);
+        return { totalSales, totalExpenses, netProfit, totalAssets, totalLiabilities, totalPlanBudget, totalShares };
       }, [state]);
 
-      function commitState(updater) {
+      function commitState(updater, syncNow = false) {
         setState((prev) => {
           const next = typeof updater === "function" ? updater(prev) : updater;
-          pushToSupabase(next);
+          if (syncNow) {
+            pushToSupabase(next);
+          }
           return next;
         });
       }
@@ -384,7 +462,7 @@
       function addSale(e) {
         e.preventDefault();
         const amt = parseFloat(saleForm.amount);
-        if (!saleForm.client.trim() || isNaN(amt) || amt <= 0) return;
+        if (!saleForm.client.trim() || isNaN(amt)) return;
         const entry = {
           id: "V-" + String(Date.now()).slice(-4),
           date: new Date().toISOString().slice(0, 10),
@@ -397,10 +475,23 @@
         setSaleForm({ client: "", item: "", amount: "", author: saleForm.author });
       }
 
+      function updateSale(id, field, value) {
+        commitState((prev) => ({
+          ...prev,
+          sales: prev.sales.map((s) =>
+            s.id === id ? { ...s, [field]: field === "amount" ? (parseFloat(value) || 0) : value } : s
+          )
+        }));
+      }
+
+      function deleteSale(id) {
+        commitState((prev) => ({ ...prev, sales: prev.sales.filter((s) => s.id !== id) }));
+      }
+
       function addExpense(e) {
         e.preventDefault();
         const amt = parseFloat(expForm.amount);
-        if (!expForm.label.trim() || isNaN(amt) || amt <= 0) return;
+        if (!expForm.label.trim() || isNaN(amt)) return;
         const entry = {
           id: "D-" + String(Date.now()).slice(-4),
           date: new Date().toISOString().slice(0, 10),
@@ -412,39 +503,134 @@
         setExpForm({ label: "", amount: "", author: expForm.author });
       }
 
-      function applyStockUpdate(e) {
-        e.preventDefault();
-        const b = parseInt(stockDelta.birds, 10) || 0;
-        const f = parseFloat(stockDelta.feedKg) || 0;
+      function updateExpense(id, field, value) {
         commitState((prev) => ({
           ...prev,
-          stockBirds: Math.max(0, prev.stockBirds + b),
-          stockFeedKg: Math.max(0, +(prev.stockFeedKg + f).toFixed(2))
+          expenses: prev.expenses.map((ex) =>
+            ex.id === id ? { ...ex, [field]: field === "amount" ? (parseFloat(value) || 0) : value } : ex
+          )
         }));
-        setStockDelta({ birds: 0, feedKg: 0 });
       }
 
-      function updateShare(id, newShare) {
-        const val = Math.max(0, Math.min(100, parseFloat(newShare) || 0));
+      function deleteExpense(id) {
+        commitState((prev) => ({ ...prev, expenses: prev.expenses.filter((ex) => ex.id !== id) }));
+      }
+
+      function addAssociate() {
+        if (state.associates.length >= MAX_ASSOCIATES) return;
+        const nextNum = state.associates.length + 1;
         commitState((prev) => ({
           ...prev,
-          associates: prev.associates.map((a) => (a.id === id ? { ...a, share: val } : a))
+          associates: [
+            ...prev.associates,
+            { id: "A-" + Date.now(), name: `Associé ${nextNum}`, share: 0 }
+          ]
         }));
+      }
+
+      function updateAssociate(id, field, value) {
+        commitState((prev) => ({
+          ...prev,
+          associates: prev.associates.map((a) => {
+            if (a.id !== id) return a;
+            if (field === "share") {
+              const val = Math.max(0, Math.min(100, parseFloat(value) || 0));
+              return { ...a, share: val };
+            }
+            return { ...a, [field]: value };
+          })
+        }));
+      }
+
+      function deleteAssociate(id) {
+        if (state.associates.length <= 1) return;
+        commitState((prev) => ({
+          ...prev,
+          associates: prev.associates.filter((a) => a.id !== id)
+        }));
+      }
+
+      function addPlanItem(e) {
+        e.preventDefault();
+        if (!planForm.action.trim()) return;
+        const item = {
+          id: "P-" + Date.now(),
+          stage: planForm.stage.trim() || "Étape",
+          action: planForm.action.trim(),
+          target: planForm.target.trim() || "-",
+          budget: parseFloat(planForm.budget) || 0
+        };
+        commitState((prev) => ({ ...prev, planItems: [...prev.planItems, item] }));
+        setPlanForm({ stage: "", action: "", target: "", budget: "" });
+      }
+
+      function updatePlanItem(id, field, value) {
+        commitState((prev) => ({
+          ...prev,
+          planItems: prev.planItems.map((p) =>
+            p.id === id ? { ...p, [field]: field === "budget" ? (parseFloat(value) || 0) : value } : p
+          )
+        }));
+      }
+
+      function deletePlanItem(id) {
+        commitState((prev) => ({ ...prev, planItems: prev.planItems.filter((p) => p.id !== id) }));
+      }
+
+      function addBalanceRow(type, e) {
+        e.preventDefault();
+        const src = type === "asset" ? assetForm : liabForm;
+        if (!src.label.trim()) return;
+        const row = {
+          id: (type === "asset" ? "B-A-" : "B-P-") + Date.now(),
+          label: src.label.trim(),
+          amount: parseFloat(src.amount) || 0
+        };
+        if (type === "asset") {
+          commitState((prev) => ({ ...prev, balanceAssets: [...prev.balanceAssets, row] }));
+          setAssetForm({ label: "", amount: "" });
+        } else {
+          commitState((prev) => ({ ...prev, balanceLiabilities: [...prev.balanceLiabilities, row] }));
+          setLiabForm({ label: "", amount: "" });
+        }
+      }
+
+      function updateBalanceRow(type, id, field, value) {
+        const key = type === "asset" ? "balanceAssets" : "balanceLiabilities";
+        commitState((prev) => ({
+          ...prev,
+          [key]: prev[key].map((r) =>
+            r.id === id ? { ...r, [field]: field === "amount" ? (parseFloat(value) || 0) : value } : r
+          )
+        }));
+      }
+
+      function deleteBalanceRow(type, id) {
+        const key = type === "asset" ? "balanceAssets" : "balanceLiabilities";
+        commitState((prev) => ({ ...prev, [key]: prev[key].filter((r) => r.id !== id) }));
       }
 
       function saveCloudConfig(e) {
         e.preventDefault();
-        localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(cloudCfg));
-        pushToSupabase(state, cloudCfg);
+        const cleaned = {
+          url: (cloudCfg.url || "").trim(),
+          anonKey: (cloudCfg.anonKey || "").trim(),
+          rowId: (cloudCfg.rowId || "cheptel_main").trim()
+        };
+        setCloudCfg(cleaned);
+        try {
+          localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(cleaned));
+        } catch (_) {}
+        pushToSupabase(state, cleaned);
       }
 
       const inviteUrl = useMemo(() => {
         const base = window.location.href.split("?")[0];
         if (!cloudCfg.url || !cloudCfg.anonKey) return base;
         const params = new URLSearchParams({
-          sb_url: cloudCfg.url,
-          sb_key: cloudCfg.anonKey,
-          sb_row: cloudCfg.rowId || "cheptel_main"
+          sb_url: cloudCfg.url.trim(),
+          sb_key: cloudCfg.anonKey.trim(),
+          sb_row: (cloudCfg.rowId || "cheptel_main").trim()
         });
         return `${base}?${params.toString()}`;
       }, [cloudCfg]);
@@ -471,57 +657,117 @@ create policy "public_access" on public.cheptel_sync
               <LogoMark />
               <div>
                 <h1 className="brand-title">CHEPTEL AVICOLE</h1>
-                <div className="brand-sub">Gestion, Stocks, Bilan & Parts Associés</div>
+                <div className="brand-sub">Gestion, Factures, Bilan, Plan & Parts Associés</div>
               </div>
             </div>
             <div className="row-actions no-print">
-              <span className={`status-pill ${syncStatus.includes("Synchronisé") ? "status-ok" : ""}`}>
+              <span
+                className={`status-pill ${
+                  syncStatus.includes("Synchronisé")
+                    ? "status-ok"
+                    : syncStatus.includes("Erreur") || syncStatus.includes("Hors ligne")
+                    ? "status-err"
+                    : ""
+                }`}
+              >
                 {syncStatus}
               </span>
-              <button className="btn btn-outline" style={{ color: "#F6EFE2", borderColor: "#E8B143" }} onClick={() => window.print()}>
+              <button
+                type="button"
+                className="btn btn-outline"
+                style={{ color: "#F6EFE2", borderColor: "#E8B143" }}
+                onClick={() => window.print()}
+              >
                 Imprimer / PDF
               </button>
             </div>
           </header>
 
-          <nav className="nav">
-            <button className={tab === "dashboard" ? "active" : ""} onClick={() => setTab("dashboard")}>Tableau & Bilan</button>
-            <button className={tab === "operations" ? "active" : ""} onClick={() => setTab("operations")}>Ventes, Dépenses & Stock</button>
-            <button className={tab === "associates" ? "active" : ""} onClick={() => setTab("associates")}>Parts Associés</button>
-            <button className={tab === "cloud" ? "active" : ""} onClick={() => setTab("cloud")}>Synchronisation Cloud</button>
+          <nav className="nav no-print">
+            <button className={tab === "dashboard" ? "active" : ""} onClick={() => setTab("dashboard")}>
+              Bilan & Compte de Résultat
+            </button>
+            <button className={tab === "operations" ? "active" : ""} onClick={() => setTab("operations")}>
+              Factures, Mouvements & Stock
+            </button>
+            <button className={tab === "plan" ? "active" : ""} onClick={() => setTab("plan")}>
+              Plan & Prévisionnel
+            </button>
+            <button className={tab === "associates" ? "active" : ""} onClick={() => setTab("associates")}>
+              Parts Associés ({state.associates.length}/{MAX_ASSOCIATES})
+            </button>
+            <button className={tab === "cloud" ? "active" : ""} onClick={() => setTab("cloud")}>
+              Synchronisation Cloud
+            </button>
           </nav>
 
           <main className="container">
             <div className="card">
               <div className="doc-banner">
-                <div className="brand">
+                <div className="brand" style={{ flex: 1, minWidth: 260 }}>
                   <LogoMark />
-                  <div>
-                    <strong>CHEPTEL AVICOLE — DOCUMENT OFFICIEL</strong>
-                    <div style={{ fontSize: "0.82rem", color: "var(--muted)" }}>
-                      Date d'édition : {new Date().toISOString().slice(0, 10)} • Devise : {state.currency}
+                  <div style={{ flex: 1 }}>
+                    <input
+                      className="inline-input"
+                      style={{ fontWeight: 800, color: "var(--brown)", marginBottom: 6 }}
+                      value={state.docTitle}
+                      onChange={(e) => commitState((prev) => ({ ...prev, docTitle: e.target.value }))}
+                      aria-label="Titre du document"
+                    />
+                    <div className="row-actions">
+                      <div style={{ width: 150 }}>
+                        <label style={{ fontSize: "0.75rem" }}>Date</label>
+                        <input
+                          type="date"
+                          className="inline-input"
+                          value={state.docDate}
+                          onChange={(e) => commitState((prev) => ({ ...prev, docDate: e.target.value }))}
+                        />
+                      </div>
+                      <div style={{ width: 150 }}>
+                        <label style={{ fontSize: "0.75rem" }}>N° Facture / Pièce</label>
+                        <input
+                          className="inline-input"
+                          value={state.invoiceRef}
+                          onChange={(e) => commitState((prev) => ({ ...prev, invoiceRef: e.target.value }))}
+                        />
+                      </div>
+                      <div style={{ width: 105 }}>
+                        <label style={{ fontSize: "0.75rem" }}>Devise</label>
+                        <input
+                          className="inline-input"
+                          value={state.currency}
+                          onChange={(e) => commitState((prev) => ({ ...prev, currency: e.target.value.toUpperCase() || "USD" }))}
+                        />
+                      </div>
                     </div>
                   </div>
                 </div>
-                <div style={{ fontSize: "0.85rem", color: "var(--brown)", fontWeight: 700 }}>
-                  Mode : {tab.toUpperCase()}
+                <div style={{ fontSize: "0.82rem", color: "var(--brown)", fontWeight: 700 }}>
+                  ONGLET : {tab.toUpperCase()}
                 </div>
               </div>
 
               {tab === "dashboard" && (
                 <>
+                  <h3>Compte de Résultat (Synthèse Automatique)</h3>
                   <div className="grid-3">
                     <div className="card" style={{ marginBottom: 0 }}>
-                      <div className="kpi-label">Recettes / Ventes</div>
+                      <div className="kpi-label">Produits / Ventes</div>
                       <div className="kpi-val">{totals.totalSales.toFixed(2)} {state.currency}</div>
                     </div>
                     <div className="card" style={{ marginBottom: 0 }}>
                       <div className="kpi-label">Charges / Dépenses</div>
-                      <div className="kpi-val" style={{ color: "var(--brick)" }}>{totals.totalExpenses.toFixed(2)} {state.currency}</div>
+                      <div className="kpi-val" style={{ color: "var(--brick)" }}>
+                        {totals.totalExpenses.toFixed(2)} {state.currency}
+                      </div>
                     </div>
                     <div className="card" style={{ marginBottom: 0 }}>
                       <div className="kpi-label">Résultat Net</div>
-                      <div className="kpi-val" style={{ color: totals.netProfit >= 0 ? "var(--ok)" : "var(--brick)" }}>
+                      <div
+                        className="kpi-val"
+                        style={{ color: totals.netProfit >= 0 ? "var(--ok)" : "var(--brick)" }}
+                      >
                         {totals.netProfit.toFixed(2)} {state.currency}
                       </div>
                     </div>
@@ -529,12 +775,148 @@ create policy "public_access" on public.cheptel_sync
 
                   <div className="grid-2" style={{ marginTop: 14 }}>
                     <div className="card" style={{ marginBottom: 0 }}>
-                      <h3>État des Stocks</h3>
-                      <p><strong>Sujets (volailles) :</strong> {state.stockBirds} têtes</p>
-                      <p style={{ marginBottom: 0 }}><strong>Provende / Aliment :</strong> {state.stockFeedKg} kg</p>
+                      <h3>Bilan — Actif ({totals.totalAssets.toFixed(2)} {state.currency})</h3>
+                      <div className="table-wrap">
+                        <table>
+                          <thead>
+                            <tr><th>Poste d'actif</th><th>Montant</th><th className="no-print"></th></tr>
+                          </thead>
+                          <tbody>
+                            {state.balanceAssets.map((row) => (
+                              <tr key={row.id}>
+                                <td>
+                                  <input
+                                    className="inline-input"
+                                    value={row.label}
+                                    onChange={(e) => updateBalanceRow("asset", row.id, "label", e.target.value)}
+                                  />
+                                </td>
+                                <td style={{ maxWidth: 120 }}>
+                                  <input
+                                    type="number"
+                                    step="0.01"
+                                    className="inline-input"
+                                    value={row.amount}
+                                    onChange={(e) => updateBalanceRow("asset", row.id, "amount", e.target.value)}
+                                  />
+                                </td>
+                                <td className="no-print">
+                                  <button type="button" className="btn btn-sm btn-danger" onClick={() => deleteBalanceRow("asset", row.id)}>
+                                    ×
+                                  </button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      <form onSubmit={(e) => addBalanceRow("asset", e)} className="row-actions no-print" style={{ marginTop: 10 }}>
+                        <input
+                          className="inline-input"
+                          style={{ flex: 2 }}
+                          placeholder="Nouvelle ligne d'actif..."
+                          value={assetForm.label}
+                          onChange={(e) => setAssetForm({ ...assetForm, label: e.target.value })}
+                        />
+                        <input
+                          type="number"
+                          step="0.01"
+                          className="inline-input"
+                          style={{ width: 110 }}
+                          placeholder="0.00"
+                          value={assetForm.amount}
+                          onChange={(e) => setAssetForm({ ...assetForm, amount: e.target.value })}
+                        />
+                        <button type="submit" className="btn btn-sm">+ Actif</button>
+                      </form>
                     </div>
+
                     <div className="card" style={{ marginBottom: 0 }}>
-                      <h3>Répartition du Résultat Net</h3>
+                      <h3>Bilan — Passif & Capitaux ({totals.totalLiabilities.toFixed(2)} {state.currency})</h3>
+                      <div className="table-wrap">
+                        <table>
+                          <thead>
+                            <tr><th>Poste de passif</th><th>Montant</th><th className="no-print"></th></tr>
+                          </thead>
+                          <tbody>
+                            {state.balanceLiabilities.map((row) => (
+                              <tr key={row.id}>
+                                <td>
+                                  <input
+                                    className="inline-input"
+                                    value={row.label}
+                                    onChange={(e) => updateBalanceRow("liability", row.id, "label", e.target.value)}
+                                  />
+                                </td>
+                                <td style={{ maxWidth: 120 }}>
+                                  <input
+                                    type="number"
+                                    step="0.01"
+                                    className="inline-input"
+                                    value={row.amount}
+                                    onChange={(e) => updateBalanceRow("liability", row.id, "amount", e.target.value)}
+                                  />
+                                </td>
+                                <td className="no-print">
+                                  <button type="button" className="btn btn-sm btn-danger" onClick={() => deleteBalanceRow("liability", row.id)}>
+                                    ×
+                                  </button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      <form onSubmit={(e) => addBalanceRow("liability", e)} className="row-actions no-print" style={{ marginTop: 10 }}>
+                        <input
+                          className="inline-input"
+                          style={{ flex: 2 }}
+                          placeholder="Nouvelle ligne de passif..."
+                          value={liabForm.label}
+                          onChange={(e) => setLiabForm({ ...liabForm, label: e.target.value })}
+                        />
+                        <input
+                          type="number"
+                          step="0.01"
+                          className="inline-input"
+                          style={{ width: 110 }}
+                          placeholder="0.00"
+                          value={liabForm.amount}
+                          onChange={(e) => setLiabForm({ ...liabForm, amount: e.target.value })}
+                        />
+                        <button type="submit" className="btn btn-sm">+ Passif</button>
+                      </form>
+                    </div>
+                  </div>
+
+                  <div className="grid-2" style={{ marginTop: 14 }}>
+                    <div className="card" style={{ marginBottom: 0 }}>
+                      <h3>Stocks Directs</h3>
+                      <div className="grid-2">
+                        <div>
+                          <label>Sujets (volailles)</label>
+                          <input
+                            type="number"
+                            className="inline-input"
+                            value={state.stockBirds}
+                            onChange={(e) => commitState((prev) => ({ ...prev, stockBirds: Math.max(0, parseInt(e.target.value, 10) || 0) }))}
+                          />
+                        </div>
+                        <div>
+                          <label>Provende / Aliment (kg)</label>
+                          <input
+                            type="number"
+                            step="0.1"
+                            className="inline-input"
+                            value={state.stockFeedKg}
+                            onChange={(e) => commitState((prev) => ({ ...prev, stockFeedKg: Math.max(0, parseFloat(e.target.value) || 0) }))}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="card" style={{ marginBottom: 0 }}>
+                      <h3>Répartition du Résultat Net ({state.associates.length} associés)</h3>
                       {state.associates.map((a) => {
                         const partAmt = (totals.netProfit * (Number(a.share) || 0)) / 100;
                         return (
@@ -552,96 +934,378 @@ create policy "public_access" on public.cheptel_sync
               {tab === "operations" && (
                 <>
                   <div className="grid-2">
-                    <form onSubmit={addSale} className="card" style={{ marginBottom: 0 }}>
-                      <h3>Enregistrer une Vente</h3>
+                    <form onSubmit={addSale} className="card no-print" style={{ marginBottom: 0 }}>
+                      <h3>Nouvelle Vente / Facture</h3>
                       <label>Client</label>
-                      <input value={saleForm.client} onChange={(e) => setSaleForm({ ...saleForm, client: e.target.value })} placeholder="Ex. Marché Himbi" required />
-                      <label>Désignation</label>
-                      <input value={saleForm.item} onChange={(e) => setSaleForm({ ...saleForm, item: e.target.value })} placeholder="Ex. 20 poulets de chair" />
+                      <input
+                        value={saleForm.client}
+                        onChange={(e) => setSaleForm({ ...saleForm, client: e.target.value })}
+                        placeholder="Ex. Marché Himbi"
+                        required
+                      />
+                      <label>Désignation / Article</label>
+                      <input
+                        value={saleForm.item}
+                        onChange={(e) => setSaleForm({ ...saleForm, item: e.target.value })}
+                        placeholder="Ex. 20 poulets de chair"
+                      />
                       <label>Montant ({state.currency})</label>
-                      <input type="number" step="0.01" value={saleForm.amount} onChange={(e) => setSaleForm({ ...saleForm, amount: e.target.value })} placeholder="0.00" required />
+                      <input
+                        type="number"
+                        step="0.01"
+                        value={saleForm.amount}
+                        onChange={(e) => setSaleForm({ ...saleForm, amount: e.target.value })}
+                        placeholder="0.00"
+                        required
+                      />
                       <label>Saisi par</label>
-                      <input value={saleForm.author} onChange={(e) => setSaleForm({ ...saleForm, author: e.target.value })} />
+                      <input
+                        value={saleForm.author}
+                        onChange={(e) => setSaleForm({ ...saleForm, author: e.target.value })}
+                      />
                       <button type="submit" className="btn btn-brick">Ajouter la vente</button>
                     </form>
 
-                    <form onSubmit={addExpense} className="card" style={{ marginBottom: 0 }}>
-                      <h3>Enregistrer une Dépense</h3>
+                    <form onSubmit={addExpense} className="card no-print" style={{ marginBottom: 0 }}>
+                      <h3>Nouvelle Dépense / Charge</h3>
                       <label>Motif / Charge</label>
-                      <input value={expForm.label} onChange={(e) => setExpForm({ ...expForm, label: e.target.value })} placeholder="Ex. Achat sac provende" required />
+                      <input
+                        value={expForm.label}
+                        onChange={(e) => setExpForm({ ...expForm, label: e.target.value })}
+                        placeholder="Ex. Achat sac provende"
+                        required
+                      />
                       <label>Montant ({state.currency})</label>
-                      <input type="number" step="0.01" value={expForm.amount} onChange={(e) => setExpForm({ ...expForm, amount: e.target.value })} placeholder="0.00" required />
+                      <input
+                        type="number"
+                        step="0.01"
+                        value={expForm.amount}
+                        onChange={(e) => setExpForm({ ...expForm, amount: e.target.value })}
+                        placeholder="0.00"
+                        required
+                      />
                       <label>Saisi par</label>
-                      <input value={expForm.author} onChange={(e) => setExpForm({ ...expForm, author: e.target.value })} />
+                      <input
+                        value={expForm.author}
+                        onChange={(e) => setExpForm({ ...expForm, author: e.target.value })}
+                      />
                       <button type="submit" className="btn">Ajouter la dépense</button>
                     </form>
                   </div>
 
-                  <form onSubmit={applyStockUpdate} className="card" style={{ marginTop: 14 }}>
-                    <h3>Ajuster le Stock (Sujets : {state.stockBirds} • Aliment : {state.stockFeedKg} kg)</h3>
-                    <div className="grid-2">
-                      <div>
-                        <label>Variation sujets (+ entrée / - sortie ou mortalité)</label>
-                        <input type="number" value={stockDelta.birds} onChange={(e) => setStockDelta({ ...stockDelta, birds: e.target.value })} />
-                      </div>
-                      <div>
-                        <label>Variation aliment en kg (+ achat / - consommation)</label>
-                        <input type="number" step="0.1" value={stockDelta.feedKg} onChange={(e) => setStockDelta({ ...stockDelta, feedKg: e.target.value })} />
-                      </div>
+                  <div className="card" style={{ marginTop: 14 }}>
+                    <h3>Journal des Ventes Modifiable (Facture {state.invoiceRef})</h3>
+                    <div className="table-wrap">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Réf</th>
+                            <th>Date</th>
+                            <th>Client</th>
+                            <th>Désignation</th>
+                            <th>Auteur</th>
+                            <th>Montant ({state.currency})</th>
+                            <th className="no-print">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {state.sales.map((s) => (
+                            <tr key={s.id}>
+                              <td>{s.id}</td>
+                              <td>
+                                <input
+                                  type="date"
+                                  className="inline-input"
+                                  value={s.date}
+                                  onChange={(e) => updateSale(s.id, "date", e.target.value)}
+                                />
+                              </td>
+                              <td>
+                                <input
+                                  className="inline-input"
+                                  value={s.client}
+                                  onChange={(e) => updateSale(s.id, "client", e.target.value)}
+                                />
+                              </td>
+                              <td>
+                                <input
+                                  className="inline-input"
+                                  value={s.item}
+                                  onChange={(e) => updateSale(s.id, "item", e.target.value)}
+                                />
+                              </td>
+                              <td>
+                                <input
+                                  className="inline-input"
+                                  value={s.author}
+                                  onChange={(e) => updateSale(s.id, "author", e.target.value)}
+                                />
+                              </td>
+                              <td style={{ maxWidth: 115 }}>
+                                <input
+                                  type="number"
+                                  step="0.01"
+                                  className="inline-input"
+                                  value={s.amount}
+                                  onChange={(e) => updateSale(s.id, "amount", e.target.value)}
+                                />
+                              </td>
+                              <td className="no-print">
+                                <button type="button" className="btn btn-sm btn-danger" onClick={() => deleteSale(s.id)}>
+                                  Supprimer
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
-                    <button type="submit" className="btn">Mettre à jour le stock</button>
-                  </form>
+                  </div>
 
                   <div className="card">
-                    <h3>Journal des Ventes</h3>
+                    <h3>Journal des Dépenses Modifiable</h3>
+                    <div className="table-wrap">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Réf</th>
+                            <th>Date</th>
+                            <th>Motif / Charge</th>
+                            <th>Auteur</th>
+                            <th>Montant ({state.currency})</th>
+                            <th className="no-print">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {state.expenses.map((ex) => (
+                            <tr key={ex.id}>
+                              <td>{ex.id}</td>
+                              <td>
+                                <input
+                                  type="date"
+                                  className="inline-input"
+                                  value={ex.date}
+                                  onChange={(e) => updateExpense(ex.id, "date", e.target.value)}
+                                />
+                              </td>
+                              <td>
+                                <input
+                                  className="inline-input"
+                                  value={ex.label}
+                                  onChange={(e) => updateExpense(ex.id, "label", e.target.value)}
+                                />
+                              </td>
+                              <td>
+                                <input
+                                  className="inline-input"
+                                  value={ex.author}
+                                  onChange={(e) => updateExpense(ex.id, "author", e.target.value)}
+                                />
+                              </td>
+                              <td style={{ maxWidth: 115 }}>
+                                <input
+                                  type="number"
+                                  step="0.01"
+                                  className="inline-input"
+                                  value={ex.amount}
+                                  onChange={(e) => updateExpense(ex.id, "amount", e.target.value)}
+                                />
+                              </td>
+                              <td className="no-print">
+                                <button type="button" className="btn btn-sm btn-danger" onClick={() => deleteExpense(ex.id)}>
+                                  Supprimer
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  <div className="card">
+                    <label>Notes / Mentions de Facture ou Document</label>
+                    <textarea
+                      rows="2"
+                      value={state.invoiceNotes}
+                      onChange={(e) => commitState((prev) => ({ ...prev, invoiceNotes: e.target.value }))}
+                    />
+                  </div>
+                </>
+              )}
+
+              {tab === "plan" && (
+                <div>
+                  <h3>Plan d'Exploitation & Prévisionnel (Budget total : {totals.totalPlanBudget.toFixed(2)} {state.currency})</h3>
+                  <div className="table-wrap">
                     <table>
                       <thead>
-                        <tr><th>Réf</th><th>Date</th><th>Client</th><th>Article</th><th>Auteur</th><th>Montant</th></tr>
+                        <tr>
+                          <th>Période / Étape</th>
+                          <th>Action / Plan</th>
+                          <th>Objectif</th>
+                          <th>Budget ({state.currency})</th>
+                          <th className="no-print">Action</th>
+                        </tr>
                       </thead>
                       <tbody>
-                        {state.sales.map((s) => (
-                          <tr key={s.id}>
-                            <td>{s.id}</td><td>{s.date}</td><td>{s.client}</td><td>{s.item}</td><td>{s.author}</td>
-                            <td><strong>{Number(s.amount).toFixed(2)} {state.currency}</strong></td>
+                        {state.planItems.map((p) => (
+                          <tr key={p.id}>
+                            <td>
+                              <input
+                                className="inline-input"
+                                value={p.stage}
+                                onChange={(e) => updatePlanItem(p.id, "stage", e.target.value)}
+                              />
+                            </td>
+                            <td>
+                              <input
+                                className="inline-input"
+                                value={p.action}
+                                onChange={(e) => updatePlanItem(p.id, "action", e.target.value)}
+                              />
+                            </td>
+                            <td>
+                              <input
+                                className="inline-input"
+                                value={p.target}
+                                onChange={(e) => updatePlanItem(p.id, "target", e.target.value)}
+                              />
+                            </td>
+                            <td style={{ maxWidth: 120 }}>
+                              <input
+                                type="number"
+                                step="0.01"
+                                className="inline-input"
+                                value={p.budget}
+                                onChange={(e) => updatePlanItem(p.id, "budget", e.target.value)}
+                              />
+                            </td>
+                            <td className="no-print">
+                              <button type="button" className="btn btn-sm btn-danger" onClick={() => deletePlanItem(p.id)}>
+                                Supprimer
+                              </button>
+                            </td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
-                </>
+
+                  <form onSubmit={addPlanItem} className="card no-print" style={{ marginTop: 14, marginBottom: 0 }}>
+                    <h4>Ajouter une ligne au plan</h4>
+                    <div className="grid-2">
+                      <div>
+                        <label>Période / Étape</label>
+                        <input
+                          value={planForm.stage}
+                          onChange={(e) => setPlanForm({ ...planForm, stage: e.target.value })}
+                          placeholder="Ex. Semaine 7-8"
+                        />
+                      </div>
+                      <div>
+                        <label>Objectif</label>
+                        <input
+                          value={planForm.target}
+                          onChange={(e) => setPlanForm({ ...planForm, target: e.target.value })}
+                          placeholder="Ex. Vente complète & clôture"
+                        />
+                      </div>
+                    </div>
+                    <label>Action prévue</label>
+                    <input
+                      value={planForm.action}
+                      onChange={(e) => setPlanForm({ ...planForm, action: e.target.value })}
+                      placeholder="Ex. Préparation lot suivant"
+                      required
+                    />
+                    <label>Budget prévu ({state.currency})</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={planForm.budget}
+                      onChange={(e) => setPlanForm({ ...planForm, budget: e.target.value })}
+                      placeholder="0.00"
+                    />
+                    <button type="submit" className="btn btn-brick">+ Ajouter au plan</button>
+                  </form>
+                </div>
               )}
 
               {tab === "associates" && (
                 <div>
-                  <h3>Parts des Associés</h3>
-                  <p style={{ color: "var(--muted)", fontSize: "0.9rem" }}>
-                    Total actuel des parts :{" "}
-                    <strong>{state.associates.reduce((acc, a) => acc + (Number(a.share) || 0), 0)}%</strong>
-                  </p>
-                  <table>
-                    <thead>
-                      <tr><th>Associé</th><th>Part (%)</th><th>Part sur résultat net ({totals.netProfit.toFixed(2)} {state.currency})</th></tr>
-                    </thead>
-                    <tbody>
-                      {state.associates.map((a) => (
-                        <tr key={a.id}>
-                          <td>{a.name}</td>
-                          <td style={{ maxWidth: 120 }}>
-                            <input
-                              type="number"
-                              min="0"
-                              max="100"
-                              step="0.5"
-                              style={{ marginBottom: 0 }}
-                              value={a.share}
-                              onChange={(e) => updateShare(a.id, e.target.value)}
-                            />
-                          </td>
-                          <td><strong>{((totals.netProfit * (Number(a.share) || 0)) / 100).toFixed(2)} {state.currency}</strong></td>
+                  <div className="row-actions" style={{ justifyContent: "space-between", marginBottom: 10 }}>
+                    <div>
+                      <h3 style={{ marginBottom: 4 }}>
+                        Parts des Associés ({state.associates.length} / {MAX_ASSOCIATES} max)
+                      </h3>
+                      <div style={{ color: "var(--muted)", fontSize: "0.9rem" }}>
+                        Total actuel des parts : <strong>{totals.totalShares}%</strong>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-brick no-print"
+                      onClick={addAssociate}
+                      disabled={state.associates.length >= MAX_ASSOCIATES}
+                    >
+                      + Ajouter un associé
+                    </button>
+                  </div>
+
+                  <div className="table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>#</th>
+                          <th>Nom de l'associé</th>
+                          <th>Part (%)</th>
+                          <th>Part sur résultat net ({totals.netProfit.toFixed(2)} {state.currency})</th>
+                          <th className="no-print">Action</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {state.associates.map((a, idx) => (
+                          <tr key={a.id}>
+                            <td>{idx + 1}</td>
+                            <td>
+                              <input
+                                className="inline-input"
+                                value={a.name}
+                                onChange={(e) => updateAssociate(a.id, "name", e.target.value)}
+                              />
+                            </td>
+                            <td style={{ maxWidth: 120 }}>
+                              <input
+                                type="number"
+                                min="0"
+                                max="100"
+                                step="0.5"
+                                className="inline-input"
+                                value={a.share}
+                                onChange={(e) => updateAssociate(a.id, "share", e.target.value)}
+                              />
+                            </td>
+                            <td>
+                              <strong>
+                                {((totals.netProfit * (Number(a.share) || 0)) / 100).toFixed(2)} {state.currency}
+                              </strong>
+                            </td>
+                            <td className="no-print">
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-danger"
+                                onClick={() => deleteAssociate(a.id)}
+                                disabled={state.associates.length <= 1}
+                              >
+                                Supprimer
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               )}
 
@@ -649,26 +1313,47 @@ create policy "public_access" on public.cheptel_sync
                 <div>
                   <h3>Synchronisation Partagée (Supabase)</h3>
                   <p style={{ fontSize: "0.9rem", color: "var(--muted)" }}>
-                    Renseignez votre URL et votre clé publique Supabase pour que vos associés partagent les mêmes chiffres.
+                    Renseignez votre URL et votre clé publique Supabase pour enregistrer et partager vos données.
                   </p>
                   <form onSubmit={saveCloudConfig}>
                     <label>Supabase Project URL</label>
-                    <input value={cloudCfg.url} onChange={(e) => setCloudCfg({ ...cloudCfg, url: e.target.value })} placeholder="https://xxxx.supabase.co" />
-                    <label>Supabase Anon Key</label>
-                    <input value={cloudCfg.anonKey} onChange={(e) => setCloudCfg({ ...cloudCfg, anonKey: e.target.value })} placeholder="eyJ..." />
+                    <input
+                      value={cloudCfg.url}
+                      onChange={(e) => setCloudCfg({ ...cloudCfg, url: e.target.value })}
+                      placeholder="https://ejzwolqxyiykehhitlhx.supabase.co"
+                    />
+                    <label>Supabase Anon / Publishable Key</label>
+                    <input
+                      value={cloudCfg.anonKey}
+                      onChange={(e) => setCloudCfg({ ...cloudCfg, anonKey: e.target.value })}
+                      placeholder="sb_publishable_... ou eyJ..."
+                    />
                     <label>Identifiant du dossier partagé</label>
-                    <input value={cloudCfg.rowId} onChange={(e) => setCloudCfg({ ...cloudCfg, rowId: e.target.value })} />
+                    <input
+                      value={cloudCfg.rowId}
+                      onChange={(e) => setCloudCfg({ ...cloudCfg, rowId: e.target.value })}
+                    />
                     <div className="row-actions">
                       <button type="submit" className="btn btn-brick">Enregistrer & Synchroniser</button>
-                      <button type="button" className="btn btn-outline" onClick={() => pullFromSupabase(cloudCfg)}>Actualiser depuis le Cloud</button>
+                      <button type="button" className="btn btn-outline" onClick={() => pullFromSupabase(cloudCfg)}>
+                        Actualiser depuis le Cloud
+                      </button>
                     </div>
                   </form>
+
+                  {syncDetail && (
+                    <p style={{ marginTop: 10, fontSize: "0.88rem", color: "var(--brown)", fontWeight: 600 }}>
+                      État : {syncDetail}
+                    </p>
+                  )}
 
                   <div style={{ marginTop: 16 }}>
                     <label>Lien d'accès à partager aux associés</label>
                     <div className="row-actions">
-                      <input readOnly style={{ marginBottom: 0, flex: 1 }} value={inviteUrl} />
-                      <button type="button" className="btn" onClick={copyInvite}>{copiedLink ? "Copié !" : "Copier le lien"}</button>
+                      <input readOnly className="inline-input" style={{ flex: 1 }} value={inviteUrl} />
+                      <button type="button" className="btn" onClick={copyInvite}>
+                        {copiedLink ? "Copié !" : "Copier le lien"}
+                      </button>
                     </div>
                   </div>
 
