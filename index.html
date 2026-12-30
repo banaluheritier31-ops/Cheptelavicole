@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cheptel Avicole — Suite Professionnelle</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #eef2f7;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #cbd5e1;
+      --navy: #0f2942;
+      --teal: #0f766e;
+      --blue: #1d4ed8;
+      --amber: #d97706;
+      --red: #dc2626;
+      --purple: #6d28d9;
+      --green: #15803d;
+      --slate: #334155;
+      --radius: 12px;
+      --shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: var(--bg); color: var(--text); }
+
+    .topbar {
+      background: linear-gradient(90deg, var(--navy), var(--teal));
+      color: #fff;
+      padding: 12px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.18);
+    }
+    .brand { display: flex; align-items: center; gap: 11px; }
+    .logo-mark {
+      width: 44px; height: 44px; border-radius: 10px; background: #fff;
+      display: inline-flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0;
+    }
+    .logo-mark img { width: 100%; height: 100%; object-fit: cover; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 700;
+      background: rgba(255,255,255,0.18); color: #fff;
+    }
+    .badge-ok { background: #dcfce7; color: #166534; }
+    .badge-warn { background: #fef3c7; color: #92400e; }
+    .badge-err { background: #fee2e2; color: #991b1b; }
+
+    .container { max-width: 1280px; margin: 0 auto; padding: 16px; }
+    .lock-screen { max-width: 430px; margin: 40px auto; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 24px; box-shadow: var(--shadow); }
+
+    /* Grille de tuiles inspirée de la référence multi-utilisateurs */
+    .hub-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+    @media (min-width: 780px) { .hub-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+    .hub-tile {
+      border: none; border-radius: 12px; padding: 16px 14px; color: #fff; cursor: pointer;
+      display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+      box-shadow: var(--shadow); transition: transform 0.14s ease, filter 0.14s ease;
+    }
+    .hub-tile:hover { transform: translateY(-2px); filter: brightness(1.04); }
+    .hub-tile.active { outline: 3px solid var(--navy); outline-offset: 2px; }
+    .hub-tile span { font-size: 0.98rem; font-weight: 800; }
+    .hub-tile small { font-size: 0.78rem; opacity: 0.92; font-weight: 600; }
+    .c-blue { background: var(--blue); }
+    .c-green { background: var(--green); }
+    .c-amber { background: var(--amber); }
+    .c-red { background: var(--red); }
+    .c-purple { background: var(--purple); }
+    .c-teal { background: var(--teal); }
+    .c-slate { background: var(--slate); }
+    .c-navy { background: var(--navy); }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; box-shadow: var(--shadow); }
+    .card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 12px; margin-bottom: 14px; border-bottom: 2px solid #e2e8f0; }
+    .card-head h2, .card-head h3 { margin: 0; font-size: 1.08rem; color: var(--navy); }
+
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 0.8rem; font-weight: 700; color: #334155; }
+    input, select { width: 100%; padding: 9px 11px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.92rem; background: #fff; }
+
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    button { border: none; border-radius: 8px; padding: 9px 14px; font-size: 0.86rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+    .btn-primary { background: var(--navy); color: #fff; }
+    .btn-teal { background: var(--teal); color: #fff; }
+    .btn-wa { background: #16a34a; color: #fff; }
+    .btn-secondary { background: #e2e8f0; color: #0f172a; }
+    .btn-danger { background: var(--red); color: #fff; }
+    .btn-sm { padding: 5px 9px; font-size: 0.78rem; }
+
+    .table-wrap { width: 100%; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.87rem; }
+    th, td { padding: 10px; border-bottom: 1px solid #e2e8f0; text-align: left; vertical-align: middle; }
+    th { background: #f8fafc; color: var(--navy); font-weight: 800; }
+
+    .catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 10px; }
+    .prod-card { border: 1px solid var(--border); border-radius: 10px; padding: 10px; background: #fff; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 6px; }
+    .prod-thumb { width: 100%; height: 90px; border-radius: 8px; background: #f1f5f9; overflow: hidden; display: flex; align-items: center; justify-content: center; font-weight: 800; color: var(--navy); }
+    .prod-thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+    /* Document officiel type machine / PDF */
+    .doc-sheet {
+      background: #fff;
+      border: 1px solid #94a3b8;
+      border-radius: 4px;
+      padding: 24px;
+      max-width: 820px;
+      margin: 0 auto;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.08);
+    }
+    .doc-sheet.pos { max-width: 320px; padding: 12px; font-family: "Courier New", monospace; font-size: 12px; border: 1px dashed #0f172a; }
+    .doc-top { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-bottom: 2px solid var(--navy); padding-bottom: 12px; margin-bottom: 16px; }
+    .doc-watermark { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); font-weight: 700; }
+
+    .role-hidden { display: none !important; }
+    .toast { position: fixed; bottom: 18px; right: 18px; background: var(--navy); color: #fff; padding: 11px 16px; border-radius: 9px; font-weight: 600; opacity: 0; transition: 0.2s; pointer-events: none; z-index: 80; }
+    .toast.show { opacity: 1; }
+
+    @media print {
+      .topbar, .hub-grid, .no-print, button { display: none !important; }
+      body { background: #fff; }
+      .doc-sheet { box-shadow: none; border: none; max-width: 100%; padding: 0; }
+      body.print-pos .doc-sheet { width: 80mm; max-width: 80mm; font-family: "Courier New", monospace; font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo-mark" data-logo></div>
+      <div>
+        <div id="hdrTitle" style="font-weight:800;font-size:1.08rem;">CHEPTEL AVICOLE</div>
+        <div id="hdrSub" style="font-size:0.78rem;opacity:0.9;">Suite Entreprise • 1 USD = 2 800 FC</div>
+      </div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+      <span id="syncBadge" class="badge">Sync : Prêt</span>
+      <span id="userBadge" class="badge">Déconnecté</span>
+      <button id="btnLogout" class="btn-danger btn-sm" style="display:none;" onclick="logoutUser()">Déconnexion</button>
+    </div>
+  </header>
+
+  <div id="authView" class="container">
+    <div class="lock-screen">
+      <div class="brand" style="margin-bottom:14px;">
+        <div class="logo-mark" data-logo></div>
+        <div>
+          <h2 style="margin:0;color:var(--navy);">Accès Entreprise</h2>
+          <small style="color:var(--muted);">PDG / Administrateur & Associé</small>
+        </div>
+      </div>
+      <div class="field" style="margin-bottom:10px;">
+        <label>Profil</label>
+        <select id="loginProfile"></select>
+      </div>
+      <div class="field" style="margin-bottom:14px;">
+        <label>Code PIN</label>
+        <input type="password" id="loginPin" placeholder="Code PIN" />
+      </div>
+      <button class="btn-primary" style="width:100%;justify-content:center;" onclick="loginUser()">Se connecter</button>
+      <p style="font-size:0.78rem;color:var(--muted);margin-top:12px;">
+        Admin (PDG) : <strong>1234</strong> • Associé : <strong>2026</strong>
+      </p>
+    </div>
+  </div>
+
+  <main id="appView" class="container" style="display:none;">
+    <!-- 8 INTERFACES SÉPARÉES -->
+    <div class="hub-grid no-print">
+      <button class="hub-tile c-blue active" data-mod="clients" onclick="openMod('clients')"><span>1. Clients</span><small id="hubClients">0 clients</small></button>
+      <button class="hub-tile c-green" data-mod="sales" onclick="openMod('sales')"><span>2. Ventes & Caisse</span><small id="hubSales">0 $</small></button>
+      <button class="hub-tile c-navy" data-mod="invoices" onclick="openMod('invoices')"><span>3. Factures & PDF</span><small>Impression / POS</small></button>
+      <button class="hub-tile c-teal" data-mod="stock" onclick="openMod('stock')"><span>4. Stock & Photos</span><small id="hubStock">0 articles</small></button>
+      <button class="hub-tile c-red" data-mod="expenses" onclick="openMod('expenses')"><span>5. Dépenses</span><small id="hubExp">0 $</small></button>
+      <button class="hub-tile c-amber" data-mod="reports" onclick="openMod('reports')"><span>6. Rapports & Historique</span><small>Journal complet</small></button>
+      <button class="hub-tile c-purple admin-only" data-mod="partners" onclick="openMod('partners')"><span>7. Associés (PDG)</span><small id="hubPartners">0 $</small></button>
+      <button class="hub-tile c-slate admin-only" data-mod="admin" onclick="openMod('admin')"><span>8. Admin & Sync</span><small>Logo / PIN / Cloud</small></button>
+    </div>
+
+    <!-- 1. CLIENTS (INTERFACE DÉDIÉE) -->
+    <section id="mod-clients" class="panel active">
+      <div class="card">
+        <div class="card-head">
+          <h2>Répertoire Clients & Dettes</h2>
+          <button class="btn-teal btn-sm" onclick="openMod('sales')">Passer à Ventes →</button>
+        </div>
+        <form onsubmit="saveClient(event)" id="clientForm">
+          <input type="hidden" id="clientEditId" />
+          <div class="form-grid">
+            <div class="field"><label>Nom / Entreprise</label><input id="clientName" required /></div>
+            <div class="field"><label>Téléphone WhatsApp</label><input id="clientPhone" placeholder="+24399..." /></div>
+            <div class="field"><label>Quartier / Adresse</label><input id="clientZone" /></div>
+            <div class="field"><label>Dette initiale (USD)</label><input type="number" step="0.01" min="0" id="clientDebt" value="0" /></div>
+            <div class="field"><label>Échéance</label><input type="date" id="clientDue" /></div>
+          </div>
+          <div class="actions">
+            <button class="btn-primary" type="submit">Enregistrer le client</button>
+            <button class="btn-secondary admin-only" type="button" onclick="resetClientForm()">Réinitialiser</button>
+          </div>
+        </form>
+      </div>
+      <div class="card">
+        <div class="table-wrap">
+          <table><thead><tr><th>Client</th><th>WhatsApp</th><th>Zone</th><th>Dette</th><th>Échéance</th><th class="no-print">Actions</th></tr></thead><tbody id="clientsBody"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. VENTES & CAISSE (INTERFACE DÉDIÉE) -->
+    <section id="mod-sales" class="panel">
+      <div class="card">
+        <div class="card-head">
+          <h2>Nouvelle Vente / Réservation</h2>
+          <button class="btn-primary btn-sm" onclick="openMod('invoices')">Ouvrir Facture / PDF →</button>
+        </div>
+        <form onsubmit="saveSale(event)" id="saleForm">
+          <div class="form-grid">
+            <div class="field"><label>Type</label><select id="saleType"><option value="Vente">Vente</option><option value="Réservation">Réservation</option></select></div>
+            <div class="field"><label>Client enregistré</label><select id="saleClient" required></select></div>
+            <div class="field"><label>Article du stock</label><select id="saleItem" required onchange="syncSalePrice()"></select></div>
+            <div class="field"><label>Quantité</label><input type="number" step="0.01" min="0.01" id="saleQty" value="1" required /></div>
+            <div class="field"><label>Prix unit. (USD)</label><input type="number" step="0.01" min="0" id="saleUnit" required /></div>
+            <div class="field"><label>Payé (USD)</label><input type="number" step="0.01" min="0" id="salePaid" value="0" required /></div>
+            <div class="field">
+              <label>Mode de paiement</label>
+              <select id="saleMethod">
+                <option value="Airtel Money">Airtel Money</option>
+                <option value="M-Pesa">M-Pesa</option>
+                <option value="Orange Money">Orange Money</option>
+                <option value="Banque">Banque (Virement / Carte)</option>
+                <option value="Cash USD">Espèces USD</option>
+                <option value="Cash FC">Espèces FC</option>
+              </select>
+            </div>
+            <div class="field"><label>Réf. reçu / transaction</label><input id="saleRef" /></div>
+            <div class="field"><label>Échéance dette</label><input type="date" id="saleDue" /></div>
+          </div>
+          <div class="actions"><button class="btn-teal" type="submit">Valider la vente (sans modifier les anciennes)</button></div>
+        </form>
+      </div>
+      <div class="card">
+        <h3>Mouvements de Ventes (Lecture & Confirmation)</h3>
+        <div class="table-wrap">
+          <table><thead><tr><th>Réf</th><th>Date</th><th>Client</th><th>Article</th><th>Total</th><th>Payé / Dette</th><th>Paiement</th><th class="no-print">Action</th></tr></thead><tbody id="salesBody"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. FACTURES & PDF (INTERFACE DÉDIÉE) -->
+    <section id="mod-invoices" class="panel">
+      <div class="card no-print">
+        <div class="card-head"><h2>Émission Factures, Bons de Commande, Reçus & PDF</h2></div>
+        <div class="form-grid">
+          <div class="field"><label>Vente / Référence</label><select id="invSaleSelect" onchange="renderInvoiceSheet()"></select></div>
+          <div class="field">
+            <label>Document</label>
+            <select id="invKind" onchange="renderInvoiceSheet()">
+              <option value="FACTURE OFFICIELLE">Facture officielle</option>
+              <option value="BON DE COMMANDE">Bon de commande</option>
+              <option value="REÇU DE CAISSE">Reçu de caisse</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Format</label>
+            <select id="invFormat" onchange="renderInvoiceSheet()">
+              <option value="a4">A4 / PDF Bureau</option>
+              <option value="pos">Ticket POS (80mm / 58mm)</option>
+            </select>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="btn-primary" onclick="printSheet(false)">Imprimer / Enregistrer PDF</button>
+          <button class="btn-secondary" onclick="printSheet(true)">Imprimer Ticket POS</button>
+          <button class="btn-wa" onclick="sendInvoiceWhatsApp()">Envoyer WhatsApp</button>
+          <button class="btn-secondary" onclick="sendInvoiceEmail()">Envoyer E-mail</button>
+          <button class="btn-secondary" onclick="downloadInvoiceHtml()">Télécharger HTML/PDF</button>
+        </div>
+      </div>
+      <div id="invoiceSheet" class="doc-sheet"></div>
+    </section>
+
+    <!-- 4. STOCK & PHOTOS -->
+    <section id="mod-stock" class="panel">
+      <div class="card">
+        <div class="card-head"><h2>Catalogue Visuel (touchez pour vendre)</h2></div>
+        <div id="catalogGrid" class="catalog-grid"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Ajouter / Mettre à jour un Article & Photo Stockage</h2></div>
+        <form onsubmit="saveStock(event)" id="stockForm">
+          <input type="hidden" id="stockEditId" />
+          <div class="form-grid">
+            <div class="field"><label>Désignation</label><input id="stockName" required /></div>
+            <div class="field"><label>Quantité</label><input type="number" step="0.01" min="0" id="stockQty" required /></div>
+            <div class="field"><label>Seuil alerte</label><input type="number" step="0.01" min="0" id="stockMin" value="10" required /></div>
+            <div class="field"><label>Prix unit. (USD)</label><input type="number" step="0.01" min="0" id="stockUnit" required /></div>
+            <div class="field">
+              <label>Photo article / stockage</label>
+              <input type="file" accept="image/*" onchange="onImage(event,'stockPhoto','stockPrev')" />
+              <input type="hidden" id="stockPhoto" />
+              <img id="stockPrev" alt="" style="display:none;width:54px;height:54px;border-radius:8px;object-fit:cover;margin-top:4px;" />
+            </div>
+          </div>
+          <div class="actions"><button class="btn-primary" type="submit">Enregistrer l'article</button></div>
+        </form>
+      </div>
+      <div class="card">
+        <div class="table-wrap"><table><thead><tr><th>Photo</th><th>Article</th><th>Qté</th><th>P.U.</th><th>Valeur</th><th class="no-print">Actions</th></tr></thead><tbody id="stockBody"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- 5. DÉPENSES -->
+    <section id="mod-expenses" class="panel">
+      <div class="card">
+        <div class="card-head"><h2>Enregistrer une Dépense & Justificatif</h2></div>
+        <form onsubmit="saveExpense(event)" id="expForm">
+          <div class="form-grid">
+            <div class="field"><label>Motif</label><input id="expLabel" required /></div>
+            <div class="field"><label>Montant (USD)</label><input type="number" step="0.01" min="0" id="expUsd" required /></div>
+            <div class="field"><label>Canal</label><select id="expMethod"><option>Airtel Money</option><option>Banque</option><option>Cash USD</option><option>Cash FC</option></select></div>
+            <div class="field"><label>Photo reçu / stockage</label><input type="file" accept="image/*" onchange="onImage(event,'expPhoto','expPrev')" /><input type="hidden" id="expPhoto" /><img id="expPrev" alt="" style="display:none;width:54px;height:54px;border-radius:8px;object-fit:cover;margin-top:4px;" /></div>
+          </div>
+          <div class="actions"><button class="btn-primary" type="submit">Ajouter dépense</button></div>
+        </form>
+      </div>
+      <div class="card"><div class="table-wrap"><table><thead><tr><th>Photo</th><th>Date</th><th>Motif</th><th>Montant</th><th>Canal</th><th class="no-print">Actions</th></tr></thead><tbody id="expBody"></tbody></table></div></div>
+    </section>
+
+    <!-- 6. RAPPORTS & HISTORIQUE -->
+    <section id="mod-reports" class="panel">
+      <div class="card">
+        <div class="card-head">
+          <h2>Rapport Officiel & Historique des Opérations</h2>
+          <div class="actions" style="margin:0;">
+            <button class="btn-primary btn-sm" onclick="printSheet(false)">Imprimer / PDF</button>
+            <button class="btn-wa btn-sm" onclick="sendReportWhatsApp()">WhatsApp</button>
+          </div>
+        </div>
+        <div id="reportBox" class="doc-sheet"></div>
+      </div>
+      <div class="card admin-only">
+        <h3>Journal d'Audit (PDG uniquement)</h3>
+        <div class="table-wrap"><table><thead><tr><th>Date</th><th>Utilisateur</th><th>Action</th></tr></thead><tbody id="auditBody"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- 7. ASSOCIÉS (PDG UNIQUEMENT) -->
+    <section id="mod-partners" class="panel admin-only">
+      <div class="card">
+        <div class="card-head"><h2>Associés, Apports & Parts (Accès PDG)</h2></div>
+        <form onsubmit="savePartner(event)" id="partnerForm">
+          <input type="hidden" id="partnerEditId" />
+          <div class="form-grid">
+            <div class="field"><label>Nom</label><input id="partnerName" required /></div>
+            <div class="field"><label>Rôle</label><input id="partnerRole" /></div>
+            <div class="field"><label>Apport (USD)</label><input type="number" step="0.01" min="0" id="partnerUsd" required /></div>
+            <div class="field"><label>Photo</label><input type="file" accept="image/*" onchange="onImage(event,'partnerPhoto','partnerPrev')" /><input type="hidden" id="partnerPhoto" /><img id="partnerPrev" alt="" style="display:none;width:48px;height:48px;border-radius:50%;object-fit:cover;margin-top:4px;" /></div>
+          </div>
+          <div class="actions"><button class="btn-primary" type="submit">Enregistrer associé</button></div>
+        </form>
+      </div>
+      <div class="card"><div class="table-wrap"><table><thead><tr><th>Photo</th><th>Associé</th><th>Rôle</th><th>Apport USD</th><th>Apport FC</th><th>Part %</th><th class="no-print">Actions</th></tr></thead><tbody id="partnersBody"></tbody></table></div></div>
+    </section>
+
+    <!-- 8. ADMIN & SYNC (PDG UNIQUEMENT) -->
+    <section id="mod-admin" class="panel admin-only">
+      <div class="card">
+        <div class="card-head"><h2>Identité Entreprise, Logo & Synchronisation Supabase</h2></div>
+        <form onsubmit="saveSettings(event)">
+          <div class="form-grid">
+            <div class="field"><label>Nom officiel</label><input id="cfgName" required /></div>
+            <div class="field"><label>Taux (1 USD = FC)</label><input type="number" min="1" id="cfgRate" required /></div>
+            <div class="field"><label>E-mail contact</label><input id="cfgEmail" /></div>
+            <div class="field"><label>Logo officiel</label><input type="file" accept="image/*" onchange="onLogo(event)" /></div>
+          </div>
+          <div class="actions">
+            <button class="btn-primary" type="submit">Enregistrer</button>
+            <button class="btn-teal" type="button" onclick="pushSupabase(true)">Synchroniser Supabase</button>
+            <button class="btn-secondary" type="button" onclick="pullSupabase(true)">Charger Supabase</button>
+          </div>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const SUPABASE_URL = "https://ejzwolqxyiykehhitlhx.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_Fsm4PihgAb5lbKu0Csm7rQ_4pw2C7fw";
+    const STORAGE_KEY = "cheptel_avicole_v5";
+    const LEGACY_KEYS = ["cheptel_avicole_v4", "cheptel_avicole_state_v3", "cheptel_avicole_state_v2"];
+    const LOGO_SVG = `<svg viewBox="0 0 64 64" width="34" height="34"><circle cx="32" cy="32" r="30" fill="#e6f4f1" stroke="#0f2942" stroke-width="3"/><path d="M18 39c4 7 16 10 26 4 6-3 9-9 9-14-4 1-8 0-11-3-2-5-7-8-12-7-5 1-8 5-8 10-4 0-7 2-9 5z" fill="#0f766e"/><polygon points="49,27 56,29 49,32" fill="#d97706"/></svg>`;
+
+    let sb = null;
+    try { if (window.supabase) sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY); } catch (e) {}
+
+    const DEFAULT_STATE = {
+      settings: { businessName: "Cheptel Avicole", usdToFc: 2800, email: "", logo: "" },
+      accounts: [
+        { id: "acc-admin", name: "Héritier (PDG / Admin)", role: "admin", pin: "1234" },
+        { id: "acc-assoc", name: "Associé Opérationnel", role: "associe", pin: "2026" }
+      ],
+      clients: [{ id: "cl-1", name: "Cantine Goma", phone: "+243990000001", zone: "Himbi", debtUsd: 0, dueDate: "" }],
+      stock: [{ id: "st-1", name: "Poulets de chair", qty: 85, minQty: 15, unitUsd: 6.5, photo: "" }],
+      orders: [],
+      expenses: [],
+      partners: [
+        { id: "p-1", name: "Héritier Banalu", role: "PDG & Co-fondateur", contribUsd: 500, photo: "" },
+        { id: "p-2", name: "Don Mushizi", role: "Conseiller & IT", contribUsd: 300, photo: "" },
+        { id: "p-3", name: "Olivier Kanane", role: "Associé", contribUsd: 200, photo: "" }
+      ],
+      audit: [{ ts: new Date().toLocaleString("fr-FR"), user: "Système", action: "Initialisation suite v5" }]
+    };
+
+    function loadInitialState() {
+      const keys = [STORAGE_KEY, ...LEGACY_KEYS];
+      for (const k of keys) {
+        try {
+          const raw = localStorage.getItem(k);
+          if (raw) {
+            const p = JSON.parse(raw);
+            return {
+              ...DEFAULT_STATE,
+              ...p,
+              settings: { ...DEFAULT_STATE.settings, ...(p.settings || {}) },
+              accounts: Array.isArray(p.accounts) && p.accounts.length ? p.accounts : DEFAULT_STATE.accounts,
+              audit: Array.isArray(p.audit) ? p.audit : DEFAULT_STATE.audit
+            };
+          }
+        } catch (e) {}
+      }
+      return structuredClone(DEFAULT_STATE);
+    }
+
+    let state = loadInitialState();
+    let currentUser = null;
+
+    function isAdmin() { return currentUser && currentUser.role === "admin"; }
+    function esc(s) { return String(s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m])); }
+    function fmtUsd(v) { return `${Number(v || 0).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`; }
+    function fmtFc(u) { return `${Math.round(Number(u || 0) * Number(state.settings.usdToFc || 2800)).toLocaleString("fr-FR")} FC`; }
+    function toast(m) { const t = document.getElementById("toast"); t.textContent = m; t.classList.add("show"); clearTimeout(window._tt); window._tt = setTimeout(() => t.classList.remove("show"), 2600); }
+
+    function saveLocal() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    async function persist(action) {
+      if (action) {
+        state.audit.unshift({ ts: new Date().toLocaleString("fr-FR"), user: currentUser ? `${currentUser.name} (${currentUser.role})` : "Système", action });
+        if (state.audit.length > 200) state.audit.length = 200;
+      }
+      saveLocal(); renderAll();
+      if (sb) await pushSupabase(false);
+    }
+
+    async function pushSupabase(show) {
+      const b = document.getElementById("syncBadge");
+      if (!sb) return;
+      try {
+        const { error } = await sb.from("cheptel_sync").upsert({ id: "cheptel_main", payload: state, updated_at: new Date().toISOString() }, { onConflict: "id" });
+        if (error) throw error;
+        b.textContent = "Sync : Supabase OK"; b.className = "badge badge-ok";
+        if (show) toast("Synchronisé sur Supabase.");
+      } catch (e) {
+        b.textContent = "Sync : Local"; b.className = "badge badge-warn";
+        if (show) toast("Sauvegarde locale active.");
+      }
+    }
+
+    async function pullSupabase(show) {
+      const b = document.getElementById("syncBadge");
+      if (!sb) return;
+      try {
+        const { data, error } = await sb.from("cheptel_sync").select("payload").eq("id", "cheptel_main").maybeSingle();
+        if (error) throw error;
+        if (data?.payload) {
+          state = { ...DEFAULT_STATE, ...data.payload, settings: { ...DEFAULT_STATE.settings, ...(data.payload.settings || {}) } };
+          saveLocal(); renderAll();
+          b.textContent = "Sync : Supabase OK"; b.className = "badge badge-ok";
+          if (show) toast("Données chargées depuis Supabase.");
+        }
+      } catch (e) { b.textContent = "Sync : Local"; b.className = "badge badge-warn"; }
+    }
+
+    function openMod(mod) {
+      if ((mod === "partners" || mod === "admin") && !isAdmin()) {
+        toast("Accès réservé au PDG / Administrateur.");
+        return;
+      }
+      document.querySelectorAll(".hub-tile").forEach(t => t.classList.toggle("active", t.dataset.mod === mod));
+      document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === "mod-" + mod));
+      if (mod === "invoices") renderInvoiceSheet();
+    }
+
+    function applyRolePermissions() {
+      const admin = isAdmin();
+      document.querySelectorAll(".admin-only").forEach(el => el.classList.toggle("role-hidden", !admin));
+    }
+
+    function loginUser() {
+      const acc = state.accounts.find(a => a.id === loginProfile.value && a.pin === loginPin.value.trim());
+      if (!acc) return toast("PIN incorrect.");
+      currentUser = acc; loginPin.value = "";
+      authView.style.display = "none"; appView.style.display = "block"; btnLogout.style.display = "inline-flex";
+      userBadge.textContent = `${acc.name} • ${acc.role === "admin" ? "PDG" : "ASSOCIÉ"}`;
+      applyRolePermissions();
+      pullSupabase(false);
+    }
+
+    function logoutUser() {
+      currentUser = null;
+      appView.style.display = "none"; authView.style.display = "block"; btnLogout.style.display = "none";
+      userBadge.textContent = "Déconnecté";
+    }
+
+    function onImage(ev, hid, prevId) {
+      const f = ev.target.files?.[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = e => {
+        const img = new Image();
+        img.onload = () => {
+          const max = 260; let w = img.width, h = img.height;
+          if (w > h && w > max) { h = Math.round(h * max / w); w = max; } else if (h >= w && h > max) { w = Math.round(w * max / h); h = max; }
+          const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(img, 0, 0, w, h);
+          const url = c.toDataURL("image/jpeg", 0.78);
+          document.getElementById(hid).value = url;
+          const el = document.getElementById(prevId); el.src = url; el.style.display = "block";
+        };
+        img.src = e.target.result;
+      };
+      r.readAsDataURL(f);
+    }
+
+    function onLogo(ev) {
+      if (!isAdmin()) return toast("Réservé au PDG.");
+      const f = ev.target.files?.[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = e => { state.settings.logo = e.target.result; persist("Mise à jour logo officiel"); toast("Logo mis à jour."); };
+      r.readAsDataURL(f);
+    }
+
+    function saveClient(e) {
+      e.preventDefault();
+      const id = clientEditId.value;
+      if (id && !isAdmin()) return toast("Seul le PDG peut modifier un client.");
+      const obj = { id: id || "cl-" + Date.now(), name: clientName.value.trim(), phone: clientPhone.value.trim(), zone: clientZone.value.trim(), debtUsd: +clientDebt.value || 0, dueDate: clientDue.value };
+      if (id) state.clients = state.clients.map(c => c.id === id ? obj : c);
+      else state.clients.push(obj);
+      resetClientForm(); persist(id ? `Modif client ${obj.name}` : `Ajout client ${obj.name}`); toast("Client enregistré.");
+    }
+    function editClient(id) { if (!isAdmin()) return toast("Réservé au PDG."); const c = state.clients.find(x => x.id === id); if (!c) return; clientEditId.value = c.id; clientName.value = c.name; clientPhone.value = c.phone || ""; clientZone.value = c.zone || ""; clientDebt.value = c.debtUsd || 0; clientDue.value = c.dueDate || ""; }
+    function deleteClient(id) { if (!isAdmin()) return toast("Réservé au PDG."); state.clients = state.clients.filter(x => x.id !== id); persist("Suppression client"); }
+    function resetClientForm() { clientEditId.value = ""; clientForm.reset(); clientDebt.value = 0; }
+
+    function syncSalePrice() { const s = state.stock.find(x => x.id === saleItem.value); if (s) saleUnit.value = s.unitUsd; }
+    function saveSale(e) {
+      e.preventDefault();
+      const qty = +saleQty.value, unit = +saleUnit.value, paid = +salePaid.value;
+      const total = qty * unit, debt = Math.max(0, total - paid);
+      const st = state.stock.find(x => x.id === saleItem.value); if (st) st.qty = Math.max(0, st.qty - qty);
+      const cl = state.clients.find(x => x.id === saleClient.value); if (cl && debt > 0) { cl.debtUsd = (+cl.debtUsd || 0) + debt; if (saleDue.value) cl.dueDate = saleDue.value; }
+      const ord = { id: "FAC-" + String(Date.now()).slice(-5), date: new Date().toISOString().slice(0, 10), type: saleType.value, clientId: saleClient.value, itemId: saleItem.value, qty, unitUsd: unit, totalUsd: total, paidUsd: paid, debtUsd: debt, method: saleMethod.value, ref: saleRef.value.trim(), status: debt > 0 ? "Dette" : "Payé" };
+      state.orders.unshift(ord);
+      saleForm.reset(); saleQty.value = 1; salePaid.value = 0;
+      persist(`Nouvelle vente ${ord.id}`);
+      invSaleSelect.value = ord.id;
+      toast("Vente enregistrée.");
+      openMod("invoices");
+    }
+    function confirmSalePayment(id) {
+      const o = state.orders.find(x => x.id === id); if (!o) return;
+      o.paidUsd = o.totalUsd; o.debtUsd = 0; o.status = "Payé";
+      persist(`Encaissement confirmé ${id}`);
+    }
+    function deleteSale(id) { if (!isAdmin()) return toast("Seul le PDG peut supprimer une vente."); state.orders = state.orders.filter(x => x.id !== id); persist(`Suppression ${id}`); }
+
+    function saveStock(e) {
+      e.preventDefault();
+      const id = stockEditId.value;
+      if (id && !isAdmin()) return toast("Seul le PDG peut modifier le stock.");
+      const ex = id ? state.stock.find(s => s.id === id) : null;
+      const item = { id: id || "st-" + Date.now(), name: stockName.value.trim(), qty: +stockQty.value, minQty: +stockMin.value, unitUsd: +stockUnit.value, photo: stockPhoto.value || ex?.photo || "" };
+      if (id) state.stock = state.stock.map(s => s.id === id ? item : s); else state.stock.push(item);
+      stockEditId.value = ""; stockForm.reset(); stockPhoto.value = ""; stockPrev.style.display = "none";
+      persist(id ? `Modif stock ${item.name}` : `Ajout stock ${item.name}`); toast("Stock enregistré.");
+    }
+    function editStock(id) { if (!isAdmin()) return toast("Réservé au PDG."); const s = state.stock.find(x => x.id === id); if (!s) return; stockEditId.value = s.id; stockName.value = s.name; stockQty.value = s.qty; stockMin.value = s.minQty; stockUnit.value = s.unitUsd; stockPhoto.value = s.photo || ""; stockPrev.src = s.photo || ""; stockPrev.style.display = s.photo ? "block" : "none"; }
+    function quickSell(id) { saleItem.value = id; syncSalePrice(); openMod("sales"); }
+
+    function saveExpense(e) {
+      e.preventDefault();
+      state.expenses.unshift({ id: "DEP-" + Date.now(), date: new Date().toISOString().slice(0, 10), label: expLabel.value.trim(), usd: +expUsd.value, method: expMethod.value, photo: expPhoto.value });
+      expForm.reset(); expPhoto.value = ""; expPrev.style.display = "none";
+      persist("Ajout dépense"); toast("Dépense enregistrée.");
+    }
+    function deleteExpense(id) { if (!isAdmin()) return toast("Réservé au PDG."); state.expenses = state.expenses.filter(x => x.id !== id); persist("Suppression dépense"); }
+
+    function savePartner(e) {
+      e.preventDefault();
+      if (!isAdmin()) return toast("Réservé au PDG.");
+      const id = partnerEditId.value;
+      const ex = id ? state.partners.find(p => p.id === id) : null;
+      const obj = { id: id || "p-" + Date.now(), name: partnerName.value.trim(), role: partnerRole.value.trim() || "Associé", contribUsd: +partnerUsd.value, photo: partnerPhoto.value || ex?.photo || "" };
+      if (id) state.partners = state.partners.map(p => p.id === id ? obj : p); else state.partners.push(obj);
+      partnerEditId.value = ""; partnerForm.reset(); partnerPhoto.value = ""; partnerPrev.style.display = "none";
+      persist(`Associé ${obj.name}`); toast("Associé enregistré.");
+    }
+    function editPartner(id) { if (!isAdmin()) return toast("Réservé au PDG."); const p = state.partners.find(x => x.id === id); if (!p) return; partnerEditId.value = p.id; partnerName.value = p.name; partnerRole.value = p.role; partnerUsd.value = p.contribUsd; partnerPhoto.value = p.photo || ""; partnerPrev.src = p.photo || ""; partnerPrev.style.display = p.photo ? "block" : "none"; }
+
+    function saveSettings(e) {
+      e.preventDefault();
+      if (!isAdmin()) return toast("Réservé au PDG.");
+      state.settings.businessName = cfgName.value.trim() || "Cheptel Avicole";
+      state.settings.usdToFc = Math.max(1, +cfgRate.value || 2800);
+      state.settings.email = cfgEmail.value.trim();
+      persist("Mise à jour paramètres"); toast("Paramètres enregistrés.");
+    }
+
+    function waLink(phone, text) {
+      let d = String(phone || "").replace(/\D/g, "");
+      if (d.startsWith("0") && d.length === 10) d = "243" + d.slice(1);
+      return d ? `https://wa.me/${d}?text=${encodeURIComponent(text)}` : `https://wa.me/?text=${encodeURIComponent(text)}`;
+    }
+
+    function invoiceText(o, kind) {
+      const cl = state.clients.find(c => c.id === o.clientId) || {};
+      const st = state.stock.find(s => s.id === o.itemId) || {};
+      return `${state.settings.businessName} — ${kind} ${o.id}\nDate: ${o.date}\nClient: ${cl.name || "-"} (${cl.phone || "-"})\nArticle: ${st.name || "-"} x ${o.qty}\nTotal: ${fmtUsd(o.totalUsd)} (${fmtFc(o.totalUsd)})\nPayé: ${fmtUsd(o.paidUsd)} • Dette: ${fmtUsd(o.debtUsd)}\nPaiement: ${o.method} (${o.ref || "-"})`;
+    }
+
+    function renderInvoiceSheet() {
+      const o = state.orders.find(x => x.id === invSaleSelect.value) || state.orders[0];
+      const kind = invKind.value;
+      invoiceSheet.classList.toggle("pos", invFormat.value === "pos");
+      if (!o) { invoiceSheet.innerHTML = "<p style='color:var(--muted)'>Aucune vente sélectionnée. Enregistrez une vente pour générer une facture.</p>"; return; }
+      const cl = state.clients.find(c => c.id === o.clientId) || {};
+      const st = state.stock.find(s => s.id === o.itemId) || {};
+      const logo = state.settings.logo ? `<img src="${state.settings.logo}" style="width:48px;height:48px;border-radius:8px;object-fit:cover;"/>` : LOGO_SVG;
+      invoiceSheet.innerHTML = `
+        <div class="doc-top">
+          <div class="brand">${logo}<div><div class="doc-watermark">${esc(kind)}</div><h2 style="margin:0;color:var(--navy);">${esc(state.settings.businessName)}</h2></div></div>
+          <div style="text-align:right;"><strong>N° ${esc(o.id)}</strong><br><small>Date : ${esc(o.date)}</small><br><small>Taux : 1$ = ${Number(state.settings.usdToFc).toLocaleString("fr-FR")} FC</small></div>
+        </div>
+        <p><strong>Client :</strong> ${esc(cl.name || "-")} &nbsp;|&nbsp; <strong>Tél :</strong> ${esc(cl.phone || "-")} &nbsp;|&nbsp; <strong>Zone :</strong> ${esc(cl.zone || "-")}</p>
+        <table><thead><tr><th>Désignation</th><th>Qté</th><th>P.U.</th><th>Total</th></tr></thead>
+        <tbody><tr><td>${esc(st.name || "-")}</td><td>${o.qty}</td><td>${fmtUsd(o.unitUsd)}</td><td><strong>${fmtUsd(o.totalUsd)}</strong> <small>(${fmtFc(o.totalUsd)})</small></td></tr></tbody></table>
+        <div style="margin-top:14px;text-align:right;line-height:1.7;">
+          <div><strong>Réglé :</strong> ${fmtUsd(o.paidUsd)} (${esc(o.method)} ${o.ref ? "• " + esc(o.ref) : ""})</div>
+          <div style="color:${o.debtUsd > 0 ? "var(--red)" : "var(--green)"};font-weight:800;">Reste / Dette : ${fmtUsd(o.debtUsd)} (${fmtFc(o.debtUsd)})</div>
+        </div>`;
+    }
+
+    function printSheet(pos) {
+      document.body.classList.toggle("print-pos", pos);
+      invFormat.value = pos ? "pos" : "a4";
+      renderInvoiceSheet();
+      setTimeout(() => { window.print(); setTimeout(() => document.body.classList.remove("print-pos"), 300); }, 100);
+    }
+    function sendInvoiceWhatsApp() {
+      const o = state.orders.find(x => x.id === invSaleSelect.value) || state.orders[0]; if (!o) return;
+      const cl = state.clients.find(c => c.id === o.clientId) || {};
+      window.open(waLink(cl.phone, invoiceText(o, invKind.value)), "_blank", "noopener");
+    }
+    function sendInvoiceEmail() {
+      const o = state.orders.find(x => x.id === invSaleSelect.value) || state.orders[0]; if (!o) return;
+      window.location.href = `mailto:${encodeURIComponent(state.settings.email || "")}?subject=${encodeURIComponent(invKind.value + " " + o.id)}&body=${encodeURIComponent(invoiceText(o, invKind.value))}`;
+    }
+    function downloadInvoiceHtml() {
+      const o = state.orders.find(x => x.id === invSaleSelect.value) || state.orders[0]; if (!o) return;
+      const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(o.id)}</title></head><body style="font-family:Arial,sans-serif;padding:24px;">${invoiceSheet.innerHTML}</body></html>`;
+      const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = `${o.id}.html`; a.click(); URL.revokeObjectURL(url);
+    }
+    function sendReportWhatsApp() { window.open(waLink("", reportBox.innerText), "_blank", "noopener"); }
+
+    function renderAll() {
+      const logoHtml = state.settings.logo ? `<img src="${esc(state.settings.logo)}" alt="Logo"/>` : LOGO_SVG;
+      document.querySelectorAll("[data-logo]").forEach(el => el.innerHTML = logoHtml);
+      hdrTitle.textContent = state.settings.businessName.toUpperCase();
+      hdrSub.textContent = `Suite Entreprise • 1 USD = ${Number(state.settings.usdToFc || 2800).toLocaleString("fr-FR")} FC`;
+      cfgName.value = state.settings.businessName; cfgRate.value = state.settings.usdToFc; cfgEmail.value = state.settings.email || "";
+      loginProfile.innerHTML = state.accounts.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("");
+
+      const salesTotal = state.orders.reduce((s, o) => s + (+o.totalUsd || 0), 0);
+      const expTotal = state.expenses.reduce((s, x) => s + (+x.usd || 0), 0);
+      const debtTotal = state.clients.reduce((s, c) => s + (+c.debtUsd || 0), 0);
+      const partTotal = state.partners.reduce((s, p) => s + (+p.contribUsd || 0), 0);
+      const stockVal = state.stock.reduce((s, x) => s + (+x.qty || 0) * (+x.unitUsd || 0), 0);
+
+      hubClients.textContent = `${state.clients.length} clients • ${fmtUsd(debtTotal)}`;
+      hubSales.textContent = fmtUsd(salesTotal);
+      hubStock.textContent = `${state.stock.length} articles • ${fmtUsd(stockVal)}`;
+      hubExp.textContent = fmtUsd(expTotal);
+      hubPartners.textContent = fmtUsd(partTotal);
+
+      clientsBody.innerHTML = state.clients.map(c => `<tr>
+        <td><strong>${esc(c.name)}</strong></td>
+        <td>${c.phone ? `<a href="${waLink(c.phone, 'Bonjour ' + c.name + ', suivi ' + state.settings.businessName)}" target="_blank" rel="noopener">${esc(c.phone)}</a>` : "-"}</td>
+        <td>${esc(c.zone || "-")}</td><td>${fmtUsd(c.debtUsd)}</td><td>${esc(c.dueDate || "-")}</td>
+        <td class="no-print"><button class="btn-secondary btn-sm admin-only" onclick="editClient('${c.id}')">Modifier</button> <button class="btn-danger btn-sm admin-only" onclick="deleteClient('${c.id}')">Suppr.</button></td>
+      </tr>`).join("");
+
+      saleClient.innerHTML = state.clients.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("");
+      saleItem.innerHTML = state.stock.map(s => `<option value="${esc(s.id)}">${esc(s.name)} (${s.qty})</option>`).join("");
+      syncSalePrice();
+
+      salesBody.innerHTML = state.orders.map(o => {
+        const cl = state.clients.find(c => c.id === o.clientId); const st = state.stock.find(s => s.id === o.itemId);
+        return `<tr>
+          <td><strong>${esc(o.id)}</strong></td><td>${esc(o.date)}</td><td>${esc(cl?.name || "-")}</td><td>${esc(st?.name || "-")} × ${o.qty}</td>
+          <td>${fmtUsd(o.totalUsd)}</td><td>${fmtUsd(o.paidUsd)} / ${fmtUsd(o.debtUsd)}</td><td>${esc(o.method)} (${esc(o.status)})</td>
+          <td class="no-print">
+            <button class="btn-primary btn-sm" onclick="invSaleSelect.value='${o.id}';openMod('invoices')">Facture</button>
+            ${o.debtUsd > 0 ? `<button class="btn-teal btn-sm" onclick="confirmSalePayment('${o.id}')">Encaisser</button>` : ""}
+            <button class="btn-danger btn-sm admin-only" onclick="deleteSale('${o.id}')">Suppr.</button>
+          </td>
+        </tr>`;
+      }).join("");
+
+      catalogGrid.innerHTML = state.stock.map(s => `<button type="button" class="prod-card" onclick="quickSell('${s.id}')"><div class="prod-thumb">${s.photo ? `<img src="${s.photo}" alt=""/>` : esc(s.name.slice(0,2).toUpperCase())}</div><strong>${esc(s.name)}</strong><small>${s.qty} dispo • ${fmtUsd(s.unitUsd)}</small></button>`).join("");
+      stockBody.innerHTML = state.stock.map(s => `<tr><td>${s.photo ? `<img src="${s.photo}" style="width:40px;height:40px;border-radius:6px;object-fit:cover;"/>` : "-"}</td><td><strong>${esc(s.name)}</strong></td><td>${s.qty}</td><td>${fmtUsd(s.unitUsd)}</td><td>${fmtUsd(s.qty * s.unitUsd)}</td><td class="no-print"><button class="btn-secondary btn-sm admin-only" onclick="editStock('${s.id}')">Modifier</button></td></tr>`).join("");
+      expBody.innerHTML = state.expenses.map(x => `<tr><td>${x.photo ? `<img src="${x.photo}" style="width:40px;height:40px;border-radius:6px;object-fit:cover;"/>` : "-"}</td><td>${esc(x.date)}</td><td>${esc(x.label)}</td><td>${fmtUsd(x.usd)}</td><td>${esc(x.method)}</td><td class="no-print"><button class="btn-danger btn-sm admin-only" onclick="deleteExpense('${x.id}')">Suppr.</button></td></tr>`).join("");
+      partnersBody.innerHTML = state.partners.map(p => `<tr><td>${p.photo ? `<img src="${p.photo}" style="width:38px;height:38px;border-radius:50%;object-fit:cover;"/>` : esc((p.name||"?")[0])}</td><td><strong>${esc(p.name)}</strong></td><td>${esc(p.role)}</td><td>${fmtUsd(p.contribUsd)}</td><td>${fmtFc(p.contribUsd)}</td><td>${partTotal > 0 ? ((p.contribUsd / partTotal) * 100).toFixed(1) : "0.0"}%</td><td class="no-print"><button class="btn-secondary btn-sm" onclick="editPartner('${p.id}')">Modifier</button></td></tr>`).join("");
+
+      invSaleSelect.innerHTML = state.orders.map(o => `<option value="${esc(o.id)}">${esc(o.id)} — ${esc(state.clients.find(c=>c.id===o.clientId)?.name || "Client")} (${fmtUsd(o.totalUsd)})</option>`).join("");
+      reportBox.innerHTML = `<div class="doc-top"><div class="brand">${logoHtml}<div><div class="doc-watermark">ÉTAT OFFICIEL</div><h2 style="margin:0;color:var(--navy);">${esc(state.settings.businessName)}</h2></div></div><div style="text-align:right;"><small>${new Date().toLocaleString("fr-FR")}</small></div></div>
+        <p><strong>Ventes :</strong> ${fmtUsd(salesTotal)} (${fmtFc(salesTotal)}) &nbsp;|&nbsp; <strong>Dépenses :</strong> ${fmtUsd(expTotal)} &nbsp;|&nbsp; <strong>Dettes :</strong> ${fmtUsd(debtTotal)} &nbsp;|&nbsp; <strong>Valeur Stock :</strong> ${fmtUsd(stockVal)}</p>
+        ${isAdmin() ? `<p><strong>Apports Associés (PDG) :</strong> ${fmtUsd(partTotal)}</p>` : ""}`;
+      auditBody.innerHTML = state.audit.slice(0, 50).map(a => `<tr><td>${esc(a.ts)}</td><td>${esc(a.user)}</td><td>${esc(a.action)}</td></tr>`).join("");
+
+      renderInvoiceSheet();
+      applyRolePermissions();
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
